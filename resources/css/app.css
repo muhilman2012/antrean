@@ -1,0 +1,180 @@
+@import 'tailwindcss';
+
+@source '../views/**/*.blade.php';
+@source '../js/**/*.{js,jsx}';
+
+@theme {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+@layer base {
+    html, body {
+        font-family: var(--font-sans);
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+}
+
+.tabular-code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+}
+
+@keyframes callPulseBorder {
+    0% {
+        box-shadow: 0 0 0 0 rgba(217, 72, 15, 0.55);
+    }
+    50% {
+        box-shadow: 0 0 0 10px rgba(217, 72, 15, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(217, 72, 15, 0);
+    }
+}
+
+.animate-call-flash {
+    animation: callPulseBorder 0.9s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+@keyframes marqueeScroll {
+    0% {
+        transform: translateX(0%);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+.ticker-track {
+    display: flex;
+    width: max-content;
+    animation: marqueeScroll 32s linear infinite;
+}
+
+.ticker-track:hover {
+    animation-play-state: paused;
+}
+
+/* Default compact thermal kiosk receipt printing (58mm universal thermal roll, short height) */
+@page {
+    size: 58mm auto;
+    margin: 0;
+}
+
+#thermal-receipt {
+    display: none;
+}
+
+@media print {
+    html,
+    body {
+        width: 58mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        overflow: visible !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    body[data-thermal-paper='80mm'],
+    html[data-thermal-paper='80mm'] {
+        width: 80mm !important;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    #thermal-receipt {
+        display: block !important;
+        width: 52mm;
+        margin: 0 auto;
+        padding: 2.5mm 1.5mm 3mm;
+        background: #ffffff;
+        color: #000000;
+        text-align: center;
+        font-family: var(--font-sans);
+        line-height: 1.2;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    #thermal-receipt[data-paper='80mm'] {
+        width: 72mm;
+        padding: 3mm 2mm 3.5mm;
+    }
+
+    #thermal-receipt .tr-logo {
+        max-height: 8mm;
+        max-width: 24mm;
+        margin: 0 auto 1.5mm;
+        object-fit: contain;
+        filter: grayscale(100%) contrast(160%);
+    }
+
+    #thermal-receipt .tr-title {
+        font-size: 9.5pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin: 0;
+        color: #000000;
+    }
+
+    #thermal-receipt .tr-subtitle {
+        font-size: 7pt;
+        margin: 0.5mm 0 0;
+        color: #000000;
+    }
+
+    #thermal-receipt .tr-divider {
+        border: 0;
+        border-top: 1px dashed #000000;
+        margin: 2mm 0;
+    }
+
+    #thermal-receipt .tr-label {
+        font-size: 7pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        margin: 0;
+    }
+
+    #thermal-receipt .tr-code {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 28pt;
+        font-weight: 700;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+        margin: 1mm 0;
+        color: #000000;
+    }
+
+    #thermal-receipt[data-paper='80mm'] .tr-code {
+        font-size: 34pt;
+    }
+
+    #thermal-receipt .tr-note {
+        font-size: 7.5pt;
+        font-weight: 600;
+        margin: 0.5mm 0 0;
+    }
+
+    #thermal-receipt .tr-meta {
+        font-family: var(--font-mono);
+        font-size: 7pt;
+        margin: 0;
+    }
+
+    #thermal-receipt .tr-foot {
+        font-size: 7pt;
+        margin: 0.8mm 0 0;
+    }
+}

@@ -1,0 +1,75 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    container_name: sistem_antrian_app
+    restart: unless-stopped
+    environment:
+      APP_NAME: "Sistem Antrian"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: "http://localhost:${APP_PORT:-8000}"
+      APP_TIMEZONE: "Asia/Jakarta"
+      APP_LOCALE: "id"
+      APP_KEY: "${APP_KEY:-base64:W7rG8qP2kM5vN9xT1zL4cB6fH0jD3sY8uA2eI5oQ7wE=}"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: "${DB_DATABASE:-sistem_antrian}"
+      DB_USERNAME: "${DB_USERNAME:-antrian}"
+      DB_PASSWORD: "${DB_PASSWORD:-antrian_secret_2026}"
+      SESSION_DRIVER: database
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: public
+      LOG_CHANNEL: stderr
+    volumes:
+      - ./storage/app/public:/var/www/html/storage/app/public
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - antrian_net
+
+  web:
+    build:
+      context: .
+      target: web
+    container_name: sistem_antrian_web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    volumes:
+      - ./storage/app/public:/var/www/html/storage/app/public:ro
+    depends_on:
+      - app
+    networks:
+      - antrian_net
+
+  db:
+    image: mysql:8.0
+    container_name: sistem_antrian_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-sistem_antrian}"
+      MYSQL_USER: "${DB_USERNAME:-antrian}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-antrian_secret_2026}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-root_antrian_secret_2026}"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_antrian_secret_2026}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - antrian_net
+
+volumes:
+  db_data:
+
+networks:
+  antrian_net:
+    driver: bridge
