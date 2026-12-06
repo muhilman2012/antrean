@@ -306,6 +306,8 @@ export default function App() {
                 user={user}
                 onNavigate={navigate}
                 onLogout={handleLogout}
+                onUserUpdated={setUser}
+                onToast={showToast}
                 settings={state?.settings || identity}
                 isOnline={isOnline}
             />

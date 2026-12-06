@@ -33,6 +33,7 @@ Route::prefix('api')->group(function (): void {
 
     // Admin-only endpoints
     Route::middleware(['auth', EnsureAdmin::class])->group(function (): void {
+        Route::put('/auth/admin-profile', [AuthController::class, 'updateAdminProfile']);
         Route::post('/queue/reset', [QueueController::class, 'reset']);
 
         Route::get('/settings', [SettingController::class, 'show']);

@@ -59,26 +59,47 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
 
     const [saving, setSaving] = useState(false);
     const [uploadingLogo, setUploadingLogo] = useState(false);
+    const [isDirty, setIsDirty] = useState(false);
+    const syncedVersionRef = useRef(null);
 
-    // Security: Accounts & UUID counter tokens
+    // Security: Counter accounts & UUID counter tokens
     const [accessData, setAccessData] = useState(null);
     const [userDrafts, setUserDrafts] = useState({});
     const [savingUserId, setSavingUserId] = useState(null);
     const [regenKey, setRegenKey] = useState(null);
     const [copiedCounter, setCopiedCounter] = useState(null);
 
+    const buildFormFromSettings = useCallback(
+        (s) => ({
+            app_title: s.app_title || '',
+            app_subtitle: s.app_subtitle || '',
+            queue_prefix: s.queue_prefix ?? 'A',
+            queue_digits: s.queue_digits ?? 3,
+            queue_start_number: s.queue_start_number ?? 1,
+            active_counters: s.active_counters ?? 4,
+            counter_label: s.counter_label || 'Konter',
+            counter_names: { ...(s.counter_names || {}) },
+            ticker_text: s.ticker_text || '',
+            voice_enabled: s.voice_enabled ?? true,
+            bell_sound: s.bell_sound || 'classic_chime',
+            voice_style: s.voice_style || 'natural',
+            voice_name: s.voice_name || '',
+            voice_rate: s.voice_rate ?? 0.95,
+            voice_pitch: s.voice_pitch ?? 1.0,
+        }),
+        [],
+    );
+
+    const updateForm = useCallback((updater) => {
+        setIsDirty(true);
+        setForm((prev) => (typeof updater === 'function' ? updater(prev) : updater));
+    }, []);
+
     const loadAccess = useCallback(async () => {
         try {
             const data = await adminApi.getAccess();
             setAccessData(data);
             const drafts = {};
-            if (data.admin) {
-                drafts[data.admin.id] = {
-                    username: data.admin.username || '',
-                    name: data.admin.name || '',
-                    password: '',
-                };
-            }
             (data.counters || []).forEach((c) => {
                 if (c.operator) {
                     drafts[c.operator.id] = {
@@ -98,26 +119,21 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
         loadAccess();
     }, [loadAccess, settings?.active_counters]);
 
+    // Sync form from server settings ONLY on initial mount or when updated_at genuinely changes
+    // while there are no unsaved local edits (prevents 2-second polling from resetting form inputs!)
     useEffect(() => {
         if (!settings) return;
-        setForm({
-            app_title: settings.app_title || '',
-            app_subtitle: settings.app_subtitle || '',
-            queue_prefix: settings.queue_prefix ?? 'A',
-            queue_digits: settings.queue_digits ?? 3,
-            queue_start_number: settings.queue_start_number ?? 1,
-            active_counters: settings.active_counters ?? 4,
-            counter_label: settings.counter_label || 'Konter',
-            counter_names: { ...(settings.counter_names || {}) },
-            ticker_text: settings.ticker_text || '',
-            voice_enabled: settings.voice_enabled ?? true,
-            bell_sound: settings.bell_sound || 'classic_chime',
-            voice_style: settings.voice_style || 'natural',
-            voice_name: settings.voice_name || '',
-            voice_rate: settings.voice_rate ?? 0.95,
-            voice_pitch: settings.voice_pitch ?? 1.0,
-        });
-    }, [settings]);
+        const versionKey = settings.updated_at || `id-${settings.id}`;
+        if (syncedVersionRef.current === null) {
+            syncedVersionRef.current = versionKey;
+            setForm(buildFormFromSettings(settings));
+            return;
+        }
+        if (syncedVersionRef.current !== versionKey && !isDirty) {
+            syncedVersionRef.current = versionKey;
+            setForm(buildFormFromSettings(settings));
+        }
+    }, [settings, isDirty, buildFormFromSettings]);
 
     const formatPreview = (offset = 0) => {
         const prefix = (form.queue_prefix || '').toUpperCase().trim();
@@ -132,7 +148,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
         for (let i = 1; i <= 10; i++) {
             updatedNames[String(i)] = `${label} ${i}`;
         }
-        setForm((prev) => ({
+        updateForm((prev) => ({
             ...prev,
             counter_label: label,
             counter_names: updatedNames,
@@ -153,6 +169,12 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
             });
             const fresh = await queueApi.getState();
             onStateChange(fresh);
+            if (fresh?.settings) {
+                syncedVersionRef.current =
+                    fresh.settings.updated_at || `id-${fresh.settings.id}`;
+                setForm(buildFormFromSettings(fresh.settings));
+            }
+            setIsDirty(false);
             await loadAccess();
             onToast(res.message || 'Pengaturan disimpan.', 'success');
         } catch (err) {
@@ -199,6 +221,12 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
             const res = await queueApi.resetSettingsDefaults();
             const fresh = await queueApi.getState();
             onStateChange(fresh);
+            if (fresh?.settings) {
+                syncedVersionRef.current =
+                    fresh.settings.updated_at || `id-${fresh.settings.id}`;
+                setForm(buildFormFromSettings(fresh.settings));
+            }
+            setIsDirty(false);
             await loadAccess();
             onToast(res.message || 'Pengaturan dikembalikan ke default.', 'success');
         } catch (err) {
@@ -300,7 +328,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
     };
 
     const handleSelectVoiceStyle = (preset) => {
-        setForm((prev) => ({
+        updateForm((prev) => ({
             ...prev,
             voice_style: preset.value,
             voice_rate: preset.rate,
@@ -321,7 +349,12 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                             Identitas, Logo, Konter & Keamanan Akses
                         </h2>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {isDirty && (
+                            <span className="rounded border border-[#F2C3AE] bg-[#FEF3EE] px-2.5 py-1 text-[11px] font-semibold text-[#B83808]">
+                                Perubahan belum disimpan
+                            </span>
+                        )}
                         <button
                             type="button"
                             disabled={saving}
@@ -419,7 +452,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     maxLength={120}
                                     value={form.app_title}
                                     onChange={(e) =>
-                                        setForm((prev) => ({ ...prev, app_title: e.target.value }))
+                                        updateForm((prev) => ({ ...prev, app_title: e.target.value }))
                                     }
                                     className="mt-1.5 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3.5 py-2 text-sm text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
                                 />
@@ -434,7 +467,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     maxLength={180}
                                     value={form.app_subtitle}
                                     onChange={(e) =>
-                                        setForm((prev) => ({
+                                        updateForm((prev) => ({
                                             ...prev,
                                             app_subtitle: e.target.value,
                                         }))
@@ -452,7 +485,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     maxLength={500}
                                     value={form.ticker_text}
                                     onChange={(e) =>
-                                        setForm((prev) => ({
+                                        updateForm((prev) => ({
                                             ...prev,
                                             ticker_text: e.target.value,
                                         }))
@@ -489,7 +522,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                             key={num}
                                             type="button"
                                             onClick={() =>
-                                                setForm((prev) => ({
+                                                updateForm((prev) => ({
                                                     ...prev,
                                                     active_counters: num,
                                                 }))
@@ -512,7 +545,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     max={10}
                                     value={form.active_counters}
                                     onChange={(e) =>
-                                        setForm((prev) => ({
+                                        updateForm((prev) => ({
                                             ...prev,
                                             active_counters: Number(e.target.value),
                                         }))
@@ -531,7 +564,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     maxLength={40}
                                     value={form.counter_label}
                                     onChange={(e) =>
-                                        setForm((prev) => ({
+                                        updateForm((prev) => ({
                                             ...prev,
                                             counter_label: e.target.value,
                                         }))
@@ -575,7 +608,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                                 maxLength={60}
                                                 value={form.counter_names[key] ?? ''}
                                                 onChange={(e) =>
-                                                    setForm((prev) => ({
+                                                    updateForm((prev) => ({
                                                         ...prev,
                                                         counter_names: {
                                                             ...prev.counter_names,
@@ -614,7 +647,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                         maxLength={10}
                                         value={form.queue_prefix}
                                         onChange={(e) =>
-                                            setForm((prev) => ({
+                                            updateForm((prev) => ({
                                                 ...prev,
                                                 queue_prefix: e.target.value
                                                     .replace(/[^A-Za-z0-9]/g, '')
@@ -632,7 +665,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     <select
                                         value={form.queue_digits}
                                         onChange={(e) =>
-                                            setForm((prev) => ({
+                                            updateForm((prev) => ({
                                                 ...prev,
                                                 queue_digits: Number(e.target.value),
                                             }))
@@ -654,7 +687,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                         max={9999}
                                         value={form.queue_start_number}
                                         onChange={(e) =>
-                                            setForm((prev) => ({
+                                            updateForm((prev) => ({
                                                 ...prev,
                                                 queue_start_number: Number(e.target.value),
                                             }))
@@ -703,7 +736,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     type="checkbox"
                                     checked={form.voice_enabled}
                                     onChange={(e) =>
-                                        setForm((prev) => ({
+                                        updateForm((prev) => ({
                                             ...prev,
                                             voice_enabled: e.target.checked,
                                         }))
@@ -734,7 +767,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                                 key={opt.value}
                                                 type="button"
                                                 onClick={() => {
-                                                    setForm((prev) => ({
+                                                    updateForm((prev) => ({
                                                         ...prev,
                                                         bell_sound: opt.value,
                                                     }));
@@ -798,7 +831,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     id="settings-voice-name"
                                     value={form.voice_name}
                                     onChange={(e) =>
-                                        setForm((prev) => ({
+                                        updateForm((prev) => ({
                                             ...prev,
                                             voice_name: e.target.value,
                                         }))
@@ -831,7 +864,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                         step={0.02}
                                         value={form.voice_rate}
                                         onChange={(e) =>
-                                            setForm((prev) => ({
+                                            updateForm((prev) => ({
                                                 ...prev,
                                                 voice_rate: Number(e.target.value),
                                             }))
@@ -854,7 +887,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                         step={0.02}
                                         value={form.voice_pitch}
                                         onChange={(e) =>
-                                            setForm((prev) => ({
+                                            updateForm((prev) => ({
                                                 ...prev,
                                                 voice_pitch: Number(e.target.value),
                                             }))
@@ -884,7 +917,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                         <div className="flex items-center gap-2">
                             <ShieldCheck className="h-4 w-4 text-[#B83808]" />
                             <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#141413]">
-                                5. Keamanan Akun Login & Token Tautan Konter (UUID)
+                                5. Akun Petugas & Token Tautan Konter (UUID)
                             </h3>
                         </div>
                         <button
@@ -898,88 +931,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                         </button>
                     </div>
 
-                    <div className="divide-y divide-[#ECEAE2]">
-                        {/* Admin Account Row */}
-                        {accessData.admin && userDrafts[accessData.admin.id] && (
-                            <div className="p-5">
-                                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B83808]">
-                                    Akun Administrator
-                                </p>
-                                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-12">
-                                    <div className="sm:col-span-3">
-                                        <label className="block text-[11px] text-[#615F59]">
-                                            Username Admin
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={userDrafts[accessData.admin.id].username}
-                                            onChange={(e) =>
-                                                setUserDrafts((prev) => ({
-                                                    ...prev,
-                                                    [accessData.admin.id]: {
-                                                        ...prev[accessData.admin.id],
-                                                        username: e.target.value,
-                                                    },
-                                                }))
-                                            }
-                                            className="tabular-code mt-1 w-full rounded border border-[#D4D1C8] bg-[#FAF9F6] px-2.5 py-1.5 text-xs focus:border-[#141413] focus:bg-white focus:outline-none"
-                                        />
-                                    </div>
-                                    <div className="sm:col-span-3">
-                                        <label className="block text-[11px] text-[#615F59]">
-                                            Nama Tampilan
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={userDrafts[accessData.admin.id].name}
-                                            onChange={(e) =>
-                                                setUserDrafts((prev) => ({
-                                                    ...prev,
-                                                    [accessData.admin.id]: {
-                                                        ...prev[accessData.admin.id],
-                                                        name: e.target.value,
-                                                    },
-                                                }))
-                                            }
-                                            className="mt-1 w-full rounded border border-[#D4D1C8] bg-[#FAF9F6] px-2.5 py-1.5 text-xs focus:border-[#141413] focus:bg-white focus:outline-none"
-                                        />
-                                    </div>
-                                    <div className="sm:col-span-4">
-                                        <label className="block text-[11px] text-[#615F59]">
-                                            Password Baru (kosongkan jika tidak ubah)
-                                        </label>
-                                        <input
-                                            type="password"
-                                            placeholder="Min. 6 karakter"
-                                            value={userDrafts[accessData.admin.id].password}
-                                            onChange={(e) =>
-                                                setUserDrafts((prev) => ({
-                                                    ...prev,
-                                                    [accessData.admin.id]: {
-                                                        ...prev[accessData.admin.id],
-                                                        password: e.target.value,
-                                                    },
-                                                }))
-                                            }
-                                            className="mt-1 w-full rounded border border-[#D4D1C8] bg-[#FAF9F6] px-2.5 py-1.5 text-xs focus:border-[#141413] focus:bg-white focus:outline-none"
-                                        />
-                                    </div>
-                                    <div className="flex items-end sm:col-span-2">
-                                        <button
-                                            type="button"
-                                            disabled={savingUserId === accessData.admin.id}
-                                            onClick={() => handleSaveUser(accessData.admin.id)}
-                                            className="w-full rounded bg-[#141413] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2B2B29] disabled:opacity-40 cursor-pointer"
-                                        >
-                                            {savingUserId === accessData.admin.id
-                                                ? 'Menyimpan...'
-                                                : 'Simpan'}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
+                    <div>
                         {/* Counter Accounts & UUID Links Table */}
                         <div className="p-5">
                             <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#615F59]">

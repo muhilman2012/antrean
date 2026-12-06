@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
@@ -103,6 +104,58 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Anda telah keluar dari sistem.',
+        ]);
+    }
+
+    public function updateAdminProfile(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:60',
+                'regex:/^[A-Za-z0-9._-]+$/',
+                Rule::unique('users', 'username')->ignore($user->id),
+            ],
+            'current_password' => ['nullable', 'string', 'max:120'],
+            'new_password' => ['nullable', 'string', 'min:6', 'max:120', 'confirmed'],
+        ], [
+            'new_password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+            'new_password.min' => 'Password baru minimal 6 karakter.',
+        ]);
+
+        $changingPassword = ! empty($validated['new_password']);
+        $changingUsername = trim($validated['username']) !== $user->username;
+
+        if ($changingPassword || $changingUsername) {
+            if (empty($validated['current_password']) || ! Hash::check($validated['current_password'], $user->password)) {
+                return response()->json([
+                    'message' => 'Password saat ini tidak sesuai.',
+                ], 422);
+            }
+        }
+
+        $updates = [
+            'name' => trim($validated['name']),
+            'username' => trim($validated['username']),
+        ];
+
+        if ($changingPassword) {
+            $updates['password'] = $validated['new_password'];
+        }
+
+        $user->update($updates);
+
+        return response()->json([
+            'message' => $changingPassword
+                ? 'Profil & password Administrator berhasil diperbarui.'
+                : 'Profil Administrator berhasil diperbarui.',
+            'user' => $user->fresh('counter')->toAuthPayload(QueueSetting::current()),
         ]);
     }
 }

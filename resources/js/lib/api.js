@@ -93,6 +93,15 @@ export const authApi = {
             notifyTabs('auth-changed');
             return res;
         }),
+
+    updateAdminProfile: (payload) =>
+        request('/api/auth/admin-profile', {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+        }).then((res) => {
+            notifyTabs('auth-changed');
+            return res;
+        }),
 };
 
 export const queueApi = {
