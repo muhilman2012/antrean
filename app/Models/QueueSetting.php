@@ -18,7 +18,11 @@ class QueueSetting extends Model
         'counter_label' => 'Konter',
         'ticker_text' => 'Selamat datang. Silakan ambil nomor antrian dan tunggu hingga nomor Anda dipanggil pada layar display.',
         'voice_enabled' => true,
+        'bell_sound' => 'classic_chime',
+        'voice_style' => 'natural',
+        'voice_name' => null,
         'voice_rate' => 0.95,
+        'voice_pitch' => 1.00,
         'last_rotated_counter' => 0,
     ];
 
@@ -34,7 +38,11 @@ class QueueSetting extends Model
         'counter_names',
         'ticker_text',
         'voice_enabled',
+        'bell_sound',
+        'voice_style',
+        'voice_name',
         'voice_rate',
+        'voice_pitch',
         'last_rotated_counter',
     ];
 
@@ -42,6 +50,7 @@ class QueueSetting extends Model
         'counter_names' => 'array',
         'voice_enabled' => 'boolean',
         'voice_rate' => 'float',
+        'voice_pitch' => 'float',
         'queue_digits' => 'integer',
         'queue_start_number' => 'integer',
         'active_counters' => 'integer',
@@ -151,7 +160,11 @@ class QueueSetting extends Model
             'counter_names' => $this->resolvedCounterNames(),
             'ticker_text' => $this->ticker_text ?? '',
             'voice_enabled' => (bool) $this->voice_enabled,
+            'bell_sound' => $this->bell_sound ?: 'classic_chime',
+            'voice_style' => $this->voice_style ?: 'natural',
+            'voice_name' => $this->voice_name ?: '',
             'voice_rate' => (float) $this->voice_rate,
+            'voice_pitch' => (float) ($this->voice_pitch ?? 1.00),
             'last_rotated_counter' => (int) $this->last_rotated_counter,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

@@ -56,16 +56,27 @@ export default function DisplayPage({ state }) {
                     ticketCode: latestCall.ticket_code,
                     counterName: latestCall.counter_name,
                     voiceEnabled: true,
+                    bellSound: settings?.bell_sound ?? 'classic_chime',
+                    voiceName: settings?.voice_name ?? '',
                     voiceRate: settings?.voice_rate ?? 0.95,
+                    voicePitch: settings?.voice_pitch ?? 1.0,
                 });
             }
         }
-    }, [latestCall, audioUnlocked, settings?.voice_enabled, settings?.voice_rate]);
+    }, [
+        latestCall,
+        audioUnlocked,
+        settings?.voice_enabled,
+        settings?.bell_sound,
+        settings?.voice_name,
+        settings?.voice_rate,
+        settings?.voice_pitch,
+    ]);
 
     const handleToggleAudio = async () => {
         if (!audioUnlocked) {
             setAudioUnlocked(true);
-            await playChime();
+            await playChime(settings?.bell_sound ?? 'classic_chime');
         } else {
             setAudioUnlocked(false);
             if (typeof window !== 'undefined' && 'speechSynthesis' in window) {

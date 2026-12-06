@@ -91,7 +91,10 @@ export default function CounterDeskPage({
             ticketCode: ticket.ticket_code,
             counterName: ticket.counter_name,
             voiceEnabled: settings.voice_enabled,
-            voiceRate: settings.voice_rate,
+            bellSound: settings.bell_sound ?? 'classic_chime',
+            voiceName: settings.voice_name ?? '',
+            voiceRate: settings.voice_rate ?? 0.95,
+            voicePitch: settings.voice_pitch ?? 1.0,
         });
     };
 

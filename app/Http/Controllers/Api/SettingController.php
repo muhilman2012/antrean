@@ -32,7 +32,11 @@ class SettingController extends Controller
             'counter_names.*' => ['nullable', 'string', 'max:60'],
             'ticker_text' => ['sometimes', 'nullable', 'string', 'max:500'],
             'voice_enabled' => ['sometimes', 'boolean'],
+            'bell_sound' => ['sometimes', 'string', 'in:classic_chime,soft_ding,bright_triad,none'],
+            'voice_style' => ['sometimes', 'string', 'in:natural,warm_female,formal_deep,calm_slow'],
+            'voice_name' => ['sometimes', 'nullable', 'string', 'max:120'],
             'voice_rate' => ['sometimes', 'numeric', 'min:0.6', 'max:1.4'],
+            'voice_pitch' => ['sometimes', 'numeric', 'min:0.6', 'max:1.4'],
         ]);
 
         $setting = QueueSetting::current();
@@ -43,6 +47,11 @@ class SettingController extends Controller
 
         if (array_key_exists('app_subtitle', $validated)) {
             $validated['app_subtitle'] = trim((string) ($validated['app_subtitle'] ?? ''));
+        }
+
+        if (array_key_exists('voice_name', $validated)) {
+            $trimmedVoice = trim((string) ($validated['voice_name'] ?? ''));
+            $validated['voice_name'] = $trimmedVoice !== '' ? $trimmedVoice : null;
         }
 
         if (array_key_exists('counter_names', $validated)) {

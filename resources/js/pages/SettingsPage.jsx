@@ -13,7 +13,13 @@ import {
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import { adminApi, queueApi } from '../lib/api';
-import { announceQueueCall } from '../lib/announcer';
+import {
+    BELL_OPTIONS,
+    VOICE_STYLE_PRESETS,
+    announceQueueCall,
+    listAvailableVoices,
+    playBell,
+} from '../lib/announcer';
 
 const COUNTER_LABEL_PRESETS = ['Konter', 'Loket', 'Meja', 'Poli', 'Ruang', 'Kasir'];
 
@@ -32,8 +38,24 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
         counter_names: {},
         ticker_text: '',
         voice_enabled: true,
+        bell_sound: 'classic_chime',
+        voice_style: 'natural',
+        voice_name: '',
         voice_rate: 0.95,
+        voice_pitch: 1.0,
     });
+
+    const [availableVoices, setAvailableVoices] = useState([]);
+
+    useEffect(() => {
+        const refreshVoices = () => setAvailableVoices(listAvailableVoices());
+        refreshVoices();
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+            return () =>
+                window.speechSynthesis.removeEventListener?.('voiceschanged', refreshVoices);
+        }
+    }, []);
 
     const [saving, setSaving] = useState(false);
     const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -89,7 +111,11 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
             counter_names: { ...(settings.counter_names || {}) },
             ticker_text: settings.ticker_text || '',
             voice_enabled: settings.voice_enabled ?? true,
+            bell_sound: settings.bell_sound || 'classic_chime',
+            voice_style: settings.voice_style || 'natural',
+            voice_name: settings.voice_name || '',
             voice_rate: settings.voice_rate ?? 0.95,
+            voice_pitch: settings.voice_pitch ?? 1.0,
         });
     }, [settings]);
 
@@ -123,6 +149,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                 queue_start_number: Number(form.queue_start_number),
                 active_counters: Number(form.active_counters),
                 voice_rate: Number(form.voice_rate),
+                voice_pitch: Number(form.voice_pitch),
             });
             const fresh = await queueApi.getState();
             onStateChange(fresh);
@@ -265,8 +292,20 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
             ticketCode: formatPreview(0),
             counterName: form.counter_names['1'] || `${form.counter_label} 1`,
             voiceEnabled: true,
+            bellSound: form.bell_sound,
+            voiceName: form.voice_name,
             voiceRate: Number(form.voice_rate),
+            voicePitch: Number(form.voice_pitch),
         });
+    };
+
+    const handleSelectVoiceStyle = (preset) => {
+        setForm((prev) => ({
+            ...prev,
+            voice_style: preset.value,
+            voice_rate: preset.rate,
+            voice_pitch: preset.pitch,
+        }));
     };
 
     return (
@@ -646,7 +685,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                     <section className="overflow-hidden rounded-lg border border-[#DEDBD3] bg-white">
                         <div className="border-b border-[#ECEAE2] bg-[#FAF9F6] px-5 py-3.5">
                             <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#141413]">
-                                4. Audio & Suara Pemanggilan
+                                4. Audio, Bel Pembuka & Pilihan Suara
                             </h3>
                         </div>
 
@@ -657,7 +696,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                         Suara Pemanggilan Otomatis (Bahasa Indonesia)
                                     </p>
                                     <p className="text-[11px] text-[#615F59]">
-                                        Memainkan bel chime diikuti suara nomor & konter tujuan
+                                        Memainkan bel pembuka lalu memanggil nomor & konter tujuan
                                     </p>
                                 </div>
                                 <input
@@ -669,33 +708,160 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                             voice_enabled: e.target.checked,
                                         }))
                                     }
-                                    className="h-4 w-4 accent-[#D9480F]"
+                                    className="h-4 w-4 accent-[#B83808]"
                                 />
                             </label>
 
+                            {/* Bell Sound Selector */}
                             <div>
-                                <div className="flex items-center justify-between text-xs">
-                                    <span className="font-medium text-[#4C4A45]">
-                                        Kecepatan Suara
-                                    </span>
-                                    <span className="tabular-code font-semibold text-[#141413]">
-                                        {Number(form.voice_rate).toFixed(2)}×
-                                    </span>
+                                <div className="flex items-center justify-between">
+                                    <label className="text-xs font-medium text-[#4C4A45]">
+                                        Suara Bel Sebelum Panggilan
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => playBell(form.bell_sound)}
+                                        className="text-[11px] font-semibold text-[#B83808] hover:underline cursor-pointer"
+                                    >
+                                        Tes Bel Saja
+                                    </button>
                                 </div>
-                                <input
-                                    type="range"
-                                    min={0.7}
-                                    max={1.25}
-                                    step={0.05}
-                                    value={form.voice_rate}
+                                <div className="mt-2 grid grid-cols-2 gap-2">
+                                    {BELL_OPTIONS.map((opt) => {
+                                        const active = form.bell_sound === opt.value;
+                                        return (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() => {
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        bell_sound: opt.value,
+                                                    }));
+                                                    playBell(opt.value);
+                                                }}
+                                                className={`rounded-md border px-3 py-2 text-left transition-colors cursor-pointer ${
+                                                    active
+                                                        ? 'border-[#141413] bg-[#141413] text-white'
+                                                        : 'border-[#DEDBD3] bg-[#FAF9F6] text-[#141413] hover:border-[#141413]'
+                                                }`}
+                                            >
+                                                <p className="text-xs font-semibold">{opt.label}</p>
+                                                <p
+                                                    className={`mt-0.5 text-[10px] ${
+                                                        active ? 'text-[#D4D1C8]' : 'text-[#595751]'
+                                                    }`}
+                                                >
+                                                    {opt.desc}
+                                                </p>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Voice Style Presets */}
+                            <div>
+                                <p className="text-xs font-medium text-[#4C4A45]">
+                                    Karakter Suara Pemanggilan
+                                </p>
+                                <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                                    {VOICE_STYLE_PRESETS.map((preset) => {
+                                        const active = form.voice_style === preset.value;
+                                        return (
+                                            <button
+                                                key={preset.value}
+                                                type="button"
+                                                onClick={() => handleSelectVoiceStyle(preset)}
+                                                className={`rounded border px-2.5 py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                                    active
+                                                        ? 'border-[#B83808] bg-[#B83808] text-white'
+                                                        : 'border-[#DEDBD3] bg-[#FAF9F6] text-[#4C4A45] hover:border-[#141413] hover:text-[#141413]'
+                                                }`}
+                                            >
+                                                {preset.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Specific OS / Browser Voice Picker */}
+                            <div>
+                                <label
+                                    htmlFor="settings-voice-name"
+                                    className="block text-xs font-medium text-[#4C4A45]"
+                                >
+                                    Pilihan Suara Perangkat / Browser
+                                </label>
+                                <select
+                                    id="settings-voice-name"
+                                    value={form.voice_name}
                                     onChange={(e) =>
                                         setForm((prev) => ({
                                             ...prev,
-                                            voice_rate: Number(e.target.value),
+                                            voice_name: e.target.value,
                                         }))
                                     }
-                                    className="mt-2 w-full accent-[#141413]"
-                                />
+                                    className="mt-1.5 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+                                >
+                                    <option value="">Otomatis (Suara Indonesia Terbaik)</option>
+                                    {availableVoices.map((v) => (
+                                        <option key={`${v.name}-${v.lang}`} value={v.name}>
+                                            {v.isIndonesian ? '[ID] ' : ''}
+                                            {v.name} ({v.lang})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* Fine-tune Speed & Pitch */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <div className="flex items-center justify-between text-xs">
+                                        <span className="font-medium text-[#4C4A45]">Kecepatan</span>
+                                        <span className="tabular-code font-semibold text-[#141413]">
+                                            {Number(form.voice_rate).toFixed(2)}×
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={0.7}
+                                        max={1.25}
+                                        step={0.02}
+                                        value={form.voice_rate}
+                                        onChange={(e) =>
+                                            setForm((prev) => ({
+                                                ...prev,
+                                                voice_rate: Number(e.target.value),
+                                            }))
+                                        }
+                                        className="mt-1.5 w-full accent-[#141413]"
+                                    />
+                                </div>
+
+                                <div>
+                                    <div className="flex items-center justify-between text-xs">
+                                        <span className="font-medium text-[#4C4A45]">Nada / Pitch</span>
+                                        <span className="tabular-code font-semibold text-[#141413]">
+                                            {Number(form.voice_pitch).toFixed(2)}
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={0.7}
+                                        max={1.3}
+                                        step={0.02}
+                                        value={form.voice_pitch}
+                                        onChange={(e) =>
+                                            setForm((prev) => ({
+                                                ...prev,
+                                                voice_pitch: Number(e.target.value),
+                                            }))
+                                        }
+                                        className="mt-1.5 w-full accent-[#141413]"
+                                    />
+                                </div>
                             </div>
 
                             <button
@@ -704,7 +870,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                 className="inline-flex items-center gap-2 rounded-md border border-[#141413] bg-white px-3.5 py-2 text-xs font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-white cursor-pointer"
                             >
                                 <Volume2 className="h-3.5 w-3.5" />
-                                <span>Uji Suara Pemanggilan ({formatPreview(0)})</span>
+                                <span>Uji Bel & Suara Pemanggilan ({formatPreview(0)})</span>
                             </button>
                         </div>
                     </section>
