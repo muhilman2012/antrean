@@ -8,12 +8,15 @@ import {
     ShieldAlert,
     SkipForward,
     SlidersHorizontal,
-    Ticket,
-    Volume2,
-    VolumeX,
 } from 'lucide-react';
 import { queueApi } from '../lib/api';
-import { announceQueueCall } from '../lib/announcer';
+
+function formatCountdown(seconds) {
+    const clamped = Math.max(0, Math.ceil(seconds));
+    const mins = Math.floor(clamped / 60);
+    const secs = clamped % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export default function CounterDeskPage({
     counterToken,
@@ -30,9 +33,16 @@ export default function CounterDeskPage({
 
     const [busyKey, setBusyKey] = useState(null);
     const [activeTab, setActiveTab] = useState('waiting');
-    const [autoIssueWhenEmpty, setAutoIssueWhenEmpty] = useState(true);
-    const [speakLocally, setSpeakLocally] = useState(true);
-    const [noteInput, setNoteInput] = useState('');
+    const [recallCooldown, setRecallCooldown] = useState(0);
+    const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
+
+    useEffect(() => {
+        if (!state?.server_time) return;
+        const serverMs = Date.parse(state.server_time);
+        if (!Number.isNaN(serverMs)) {
+            setServerClockOffsetMs(serverMs - Date.now());
+        }
+    }, [state?.server_time]);
 
     useEffect(() => {
         let cancelled = false;
@@ -79,34 +89,45 @@ export default function CounterDeskPage({
         ? counters.find((c) => c.number === resolvedCounter.number)
         : null;
 
+    const currentTicket = liveCounter?.current_ticket || null;
+
     useEffect(() => {
         if (liveCounter?.name) {
             onActiveCounterResolved?.(liveCounter.name);
         }
     }, [liveCounter?.name]);
 
-    const triggerLocalVoice = (ticket) => {
-        if (!speakLocally || !settings?.voice_enabled || !ticket) return;
-        announceQueueCall({
-            ticketCode: ticket.ticket_code,
-            counterName: ticket.counter_name,
-            voiceEnabled: settings.voice_enabled,
-            bellSound: settings.bell_sound ?? 'classic_chime',
-            voiceName: settings.voice_name ?? '',
-            voiceRate: settings.voice_rate ?? 0.95,
-            voicePitch: settings.voice_pitch ?? 1.0,
-        });
-    };
+    // 1-minute live countdown synced with server recall_available_at
+    useEffect(() => {
+        const computeRemaining = () => {
+            if (!currentTicket?.recall_available_at) return 0;
+            const availableAtMs = Date.parse(currentTicket.recall_available_at);
+            if (Number.isNaN(availableAtMs)) return 0;
+            const nowServerMs = Date.now() + serverClockOffsetMs;
+            return Math.max(0, Math.ceil((availableAtMs - nowServerMs) / 1000));
+        };
 
-    const runAction = async (key, fn, { announceTicket = false } = {}) => {
+        setRecallCooldown(computeRemaining());
+
+        if (!currentTicket?.recall_available_at) return;
+
+        const timer = setInterval(() => {
+            const left = computeRemaining();
+            setRecallCooldown(left);
+            if (left <= 0) {
+                clearInterval(timer);
+            }
+        }, 500);
+
+        return () => clearInterval(timer);
+    }, [currentTicket?.id, currentTicket?.recall_available_at, serverClockOffsetMs]);
+
+    const runAction = async (key, fn) => {
         setBusyKey(key);
         try {
             const res = await fn();
             if (res?.state) {
                 onStateChange(res.state);
-            }
-            if (announceTicket && res?.ticket) {
-                triggerLocalVoice(res.ticket);
             }
             if (res?.message) {
                 onToast(res.message, 'success');
@@ -115,21 +136,13 @@ export default function CounterDeskPage({
             if (err.status === 404 || err.status === 403) {
                 setAccessError({ status: err.status, message: err.message });
             }
+            if (err.status === 429 && err.data?.retry_after_seconds) {
+                setRecallCooldown(Number(err.data.retry_after_seconds));
+            }
             onToast(err.message || 'Gagal memproses permintaan.', 'error');
         } finally {
             setBusyKey(null);
         }
-    };
-
-    const handleIssueTickets = (count = 1) => {
-        runAction(`issue-${count}`, async () => {
-            const res = await queueApi.issueTicket({
-                count,
-                notes: count === 1 ? noteInput.trim() || undefined : undefined,
-            });
-            if (count === 1) setNoteInput('');
-            return res;
-        });
     };
 
     if (verifying) {
@@ -227,15 +240,16 @@ export default function CounterDeskPage({
     }
 
     const counter = liveCounter;
-    const current = counter.current_ticket;
+    const current = currentTicket;
     const counterServedHistory = recentServed.filter(
         (t) => t.counter_number === counter.number,
     );
     const shortToken = `${counterToken.slice(0, 8)}…${counterToken.slice(-4)}`;
+    const recallDisabled = !current || busyKey !== null || recallCooldown > 0;
 
     return (
         <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6">
-            {/* Single-Counter Header Strip */}
+            {/* Single-Counter Header Strip (audio handled exclusively by Display TV) */}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                     {user?.is_admin && (
@@ -266,26 +280,6 @@ export default function CounterDeskPage({
                         </div>
                     </div>
                 </div>
-
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setSpeakLocally((v) => !v)}
-                        title="Suara pemanggilan di browser konter ini"
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                            speakLocally
-                                ? 'border-[#141413] bg-[#141413] text-white'
-                                : 'border-[#D4D1C8] bg-white text-[#615F59]'
-                        }`}
-                    >
-                        {speakLocally ? (
-                            <Volume2 className="h-3.5 w-3.5" />
-                        ) : (
-                            <VolumeX className="h-3.5 w-3.5" />
-                        )}
-                        <span>{speakLocally ? 'Suara Konter On' : 'Suara Bisu'}</span>
-                    </button>
-                </div>
             </div>
 
             {/* Dedicated 1-Counter Workspace */}
@@ -296,7 +290,7 @@ export default function CounterDeskPage({
                             <div className="flex items-center gap-2.5">
                                 <span
                                     className={`h-2.5 w-2.5 rounded-full ${
-                                        current ? 'bg-[#D9480F]' : 'bg-[#0F766E]'
+                                        current ? 'bg-[#B83808]' : 'bg-[#0F766E]'
                                     }`}
                                 />
                                 <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141413]">
@@ -334,14 +328,6 @@ export default function CounterDeskPage({
                                                 {waiting[0].ticket_code}
                                             </span>
                                         </>
-                                    ) : autoIssueWhenEmpty ? (
-                                        <>
-                                            Daftar tunggu kosong — panggilan berikutnya akan
-                                            otomatis membuat{' '}
-                                            <span className="tabular-code font-bold text-[#141413]">
-                                                {stats.next_preview_code}
-                                            </span>
-                                        </>
                                     ) : (
                                         'Belum ada nomor antrian menunggu.'
                                     )}
@@ -352,18 +338,15 @@ export default function CounterDeskPage({
                         <div className="space-y-3 border-t border-[#ECEAE2] bg-[#FAF9F6] p-6">
                             <button
                                 type="button"
-                                disabled={busyKey !== null}
+                                disabled={busyKey !== null || waiting.length === 0}
                                 onClick={() =>
-                                    runAction(
-                                        'call-next',
-                                        () =>
-                                            queueApi.callNextByToken(counterToken, {
-                                                autoIssue: autoIssueWhenEmpty,
-                                            }),
-                                        { announceTicket: true },
+                                    runAction('call-next', () =>
+                                        queueApi.callNextByToken(counterToken, {
+                                            autoIssue: false,
+                                        }),
                                     )
                                 }
-                                className="inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-[#B83808] px-5 py-4 text-base font-semibold text-white transition-colors hover:bg-[#962C05] disabled:opacity-50 cursor-pointer"
+                                className="inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-[#B83808] px-5 py-4 text-base font-semibold text-white transition-colors hover:bg-[#962C05] disabled:opacity-45 cursor-pointer"
                             >
                                 <Forward className="h-5 w-5" />
                                 <span>Panggil Antrian Berikutnya ke {counter.name}</span>
@@ -372,22 +355,23 @@ export default function CounterDeskPage({
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 <button
                                     type="button"
-                                    disabled={!current || busyKey !== null}
+                                    disabled={recallDisabled}
                                     onClick={() =>
-                                        runAction(
-                                            `recall-${current.id}`,
-                                            () =>
-                                                queueApi.recallTicketByToken(
-                                                    counterToken,
-                                                    current.id,
-                                                ),
-                                            { announceTicket: true },
+                                        runAction(`recall-${current.id}`, () =>
+                                            queueApi.recallTicketByToken(
+                                                counterToken,
+                                                current.id,
+                                            ),
                                         )
                                     }
-                                    className="inline-flex items-center justify-center gap-2 rounded-md border border-[#141413] bg-white px-4 py-3 text-xs font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-white disabled:opacity-40 cursor-pointer"
+                                    className="inline-flex items-center justify-center gap-2 rounded-md border border-[#141413] bg-white px-4 py-3 text-xs font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-white disabled:border-[#D4D1C8] disabled:bg-[#F5F4F0] disabled:text-[#595751] disabled:hover:bg-[#F5F4F0] disabled:hover:text-[#595751] disabled:opacity-75 cursor-pointer"
                                 >
                                     <RotateCcw className="h-4 w-4" />
-                                    <span>Panggil Ulang</span>
+                                    <span className={recallCooldown > 0 ? 'tabular-code' : ''}>
+                                        {recallCooldown > 0
+                                            ? `Panggil Ulang (${formatCountdown(recallCooldown)})`
+                                            : 'Panggil Ulang'}
+                                    </span>
                                 </button>
 
                                 <button
@@ -424,18 +408,6 @@ export default function CounterDeskPage({
                                     <span>Lewati</span>
                                 </button>
                             </div>
-
-                            <label className="flex items-center gap-2 pt-1 text-xs text-[#4C4A45] select-none cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={autoIssueWhenEmpty}
-                                    onChange={(e) => setAutoIssueWhenEmpty(e.target.checked)}
-                                    className="h-3.5 w-3.5 rounded border-[#BDB9AE] accent-[#141413]"
-                                />
-                                <span>
-                                    Otomatis buat & panggil nomor baru jika daftar tunggu kosong
-                                </span>
-                            </label>
                         </div>
                     </div>
 
@@ -458,59 +430,18 @@ export default function CounterDeskPage({
                         </div>
                         <div className="px-4 py-3.5">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#615F59]">
-                                Nomor Berikutnya
+                                Antrian Terdepan
                             </p>
                             <p className="tabular-code mt-1 text-2xl font-bold text-[#141413]">
-                                {waiting[0]?.ticket_code || stats.next_preview_code || '---'}
+                                {waiting[0]?.ticket_code || '---'}
                             </p>
                         </div>
                     </div>
                 </section>
 
-                <aside className="flex flex-col gap-4 lg:col-span-5">
-                    <div className="rounded-lg border border-[#DEDBD3] bg-white p-4">
-                        <div className="flex items-center justify-between">
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#615F59]">
-                                Tambah Nomor Antrian
-                            </p>
-                            <span className="tabular-code text-[11px] font-medium text-[#615F59]">
-                                Berikutnya: {stats.next_preview_code || 'A-001'}
-                            </span>
-                        </div>
-                        <div className="mt-2.5 flex gap-2">
-                            <input
-                                type="text"
-                                value={noteInput}
-                                onChange={(e) => setNoteInput(e.target.value)}
-                                placeholder="Catatan opsional (mis. nama)..."
-                                maxLength={120}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleIssueTickets(1);
-                                }}
-                                className="min-w-0 flex-1 rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141413] placeholder:text-[#595751] focus:border-[#141413] focus:bg-white focus:outline-none"
-                            />
-                            <button
-                                type="button"
-                                disabled={busyKey !== null}
-                                onClick={() => handleIssueTickets(1)}
-                                className="inline-flex items-center gap-1 rounded-md bg-[#141413] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2E2E2B] disabled:opacity-50 cursor-pointer"
-                            >
-                                <Ticket className="h-3.5 w-3.5" />
-                                <span>+1</span>
-                            </button>
-                            <button
-                                type="button"
-                                disabled={busyKey !== null}
-                                onClick={() => handleIssueTickets(5)}
-                                title="Buat 5 nomor sekaligus"
-                                className="rounded-md border border-[#D4D1C8] bg-white px-2.5 py-2 text-xs font-semibold text-[#141413] hover:border-[#141413] disabled:opacity-50 cursor-pointer"
-                            >
-                                +5
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-1 flex-col overflow-hidden rounded-lg border border-[#DEDBD3] bg-white">
+                {/* Right Ledger: Waiting / Skipped / Counter History (No Ticket Creation Box) */}
+                <aside className="flex flex-col lg:col-span-5">
+                    <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-[#DEDBD3] bg-white">
                         <div className="flex items-center justify-between border-b border-[#EAE7DF] bg-[#FAF9F6] px-3 py-2.5">
                             <div className="flex gap-1">
                                 {[
@@ -537,7 +468,7 @@ export default function CounterDeskPage({
                             </div>
                         </div>
 
-                        <div className="max-h-[460px] divide-y divide-[#EFECE6] overflow-y-auto">
+                        <div className="max-h-[540px] divide-y divide-[#EFECE6] overflow-y-auto">
                             {activeTab === 'waiting' &&
                                 (waiting.length === 0 ? (
                                     <p className="px-4 py-12 text-center text-xs text-[#595751]">
@@ -570,14 +501,11 @@ export default function CounterDeskPage({
                                                 type="button"
                                                 disabled={busyKey !== null}
                                                 onClick={() =>
-                                                    runAction(
-                                                        `manual-${ticket.id}`,
-                                                        () =>
-                                                            queueApi.callTicketByToken(
-                                                                counterToken,
-                                                                ticket.id,
-                                                            ),
-                                                        { announceTicket: true },
+                                                    runAction(`manual-${ticket.id}`, () =>
+                                                        queueApi.callTicketByToken(
+                                                            counterToken,
+                                                            ticket.id,
+                                                        ),
                                                     )
                                                 }
                                                 className="shrink-0 rounded border border-[#D4D1C8] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#141413] hover:border-[#B83808] hover:bg-[#B83808] hover:text-white disabled:opacity-40 cursor-pointer"
@@ -613,14 +541,11 @@ export default function CounterDeskPage({
                                                 type="button"
                                                 disabled={busyKey !== null}
                                                 onClick={() =>
-                                                    runAction(
-                                                        `recall-skip-${ticket.id}`,
-                                                        () =>
-                                                            queueApi.callTicketByToken(
-                                                                counterToken,
-                                                                ticket.id,
-                                                            ),
-                                                        { announceTicket: true },
+                                                    runAction(`recall-skip-${ticket.id}`, () =>
+                                                        queueApi.callTicketByToken(
+                                                            counterToken,
+                                                            ticket.id,
+                                                        ),
                                                     )
                                                 }
                                                 className="shrink-0 rounded border border-[#E5D3B3] bg-[#FDF8EE] px-2.5 py-1.5 text-[11px] font-semibold text-[#9A5B0A] hover:bg-[#B45309] hover:text-white disabled:opacity-40 cursor-pointer"

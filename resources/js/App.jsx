@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Lock, ShieldCheck, X } from 'lucide-react';
 import NavigationShell from './components/NavigationShell';
 import LoginPage from './pages/LoginPage';
 import DisplayPage from './pages/DisplayPage';
@@ -54,6 +55,10 @@ export default function App() {
     const [isOnline, setIsOnline] = useState(true);
     const [toast, setToast] = useState(null);
     const [activeCounterName, setActiveCounterName] = useState(null);
+    const [adminGateOpen, setAdminGateOpen] = useState(false);
+    const [adminGateForm, setAdminGateForm] = useState({ username: '', password: '' });
+    const [adminGateError, setAdminGateError] = useState('');
+    const [adminGateSubmitting, setAdminGateSubmitting] = useState(false);
 
     const isPublicStandalone =
         location.name === 'display' || location.name === 'kiosk';
@@ -158,13 +163,19 @@ export default function App() {
             return;
         }
 
-        if (
-            user &&
-            !user.is_admin &&
-            (location.name === 'operator' || location.name === 'settings')
-        ) {
-            if (user.counter_token) {
-                navigate(`/konter/${user.counter_token}`);
+        if (user && !user.is_admin) {
+            if (location.name === 'settings') {
+                // Counter staff attempting to visit /settings directly -> prompt Admin login!
+                setAdminGateError('');
+                setAdminGateForm({ username: '', password: '' });
+                setAdminGateOpen(true);
+                if (user.counter_token) {
+                    navigate(`/konter/${user.counter_token}`);
+                }
+            } else if (location.name === 'operator') {
+                if (user.counter_token) {
+                    navigate(`/konter/${user.counter_token}`);
+                }
             }
         }
     }, [authChecked, user, location.name, navigate]);
@@ -233,8 +244,39 @@ export default function App() {
         }
         setUser(null);
         setActiveCounterName(null);
+        setAdminGateOpen(false);
         showToast('Anda telah keluar.', 'success');
         navigate('/login');
+    };
+
+    const handleOpenAdminGate = () => {
+        setAdminGateError('');
+        setAdminGateForm({ username: '', password: '' });
+        setAdminGateOpen(true);
+    };
+
+    const handleAdminGateSubmit = async (e) => {
+        e.preventDefault();
+        setAdminGateError('');
+        setAdminGateSubmitting(true);
+        try {
+            const res = await authApi.login({
+                username: adminGateForm.username.trim(),
+                password: adminGateForm.password,
+                remember: true,
+                login_mode: 'admin',
+            });
+            setUser(res.user);
+            setAdminGateOpen(false);
+            showToast(`Akses Administrator diberikan (${res.user.name}).`, 'success');
+            navigate('/settings');
+        } catch (err) {
+            setAdminGateError(
+                err.message || 'Username atau password Administrator tidak sesuai.',
+            );
+        } finally {
+            setAdminGateSubmitting(false);
+        }
     };
 
     const fallbackView = (
@@ -265,7 +307,112 @@ export default function App() {
                     onStateChange={setState}
                     onToast={showToast}
                 />
-                {toast && (
+                {adminGateOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+                    <div className="w-full max-w-sm overflow-hidden rounded-xl border border-[#DEDBD3] bg-white">
+                        <div className="flex items-center justify-between border-b border-[#ECEAE2] bg-[#FAF9F6] px-5 py-4">
+                            <div className="flex items-center gap-2">
+                                <ShieldCheck className="h-4 w-4 text-[#B83808]" />
+                                <h2 className="text-sm font-bold text-[#141413]">
+                                    Login Administrator Diperlukan
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setAdminGateOpen(false)}
+                                aria-label="Tutup"
+                                className="rounded p-1 text-[#595751] hover:bg-[#EAE7DF] hover:text-[#141413] cursor-pointer"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleAdminGateSubmit} className="space-y-4 p-5">
+                            <p className="text-xs leading-relaxed text-[#615F59]">
+                                Halaman Pengaturan hanya dapat dibuka oleh Administrator.
+                                Masukkan username dan password Admin untuk melanjutkan.
+                            </p>
+
+                            {adminGateError && (
+                                <div className="rounded-md border border-[#E5C5C1] bg-[#FDF4F3] px-3 py-2 text-xs font-medium text-[#9A2E1B]">
+                                    {adminGateError}
+                                </div>
+                            )}
+
+                            <div>
+                                <label
+                                    htmlFor="admin-gate-username"
+                                    className="block text-xs font-medium text-[#4C4A45]"
+                                >
+                                    Username
+                                </label>
+                                <input
+                                    id="admin-gate-username"
+                                    type="text"
+                                    required
+                                    autoFocus
+                                    autoComplete="username"
+                                    value={adminGateForm.username}
+                                    onChange={(e) =>
+                                        setAdminGateForm((p) => ({
+                                            ...p,
+                                            username: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="Masukkan username"
+                                    className="mt-1 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141413] placeholder:text-[#595751] focus:border-[#141413] focus:bg-white focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="admin-gate-password"
+                                    className="block text-xs font-medium text-[#4C4A45]"
+                                >
+                                    Password
+                                </label>
+                                <input
+                                    id="admin-gate-password"
+                                    type="password"
+                                    required
+                                    autoComplete="current-password"
+                                    value={adminGateForm.password}
+                                    onChange={(e) =>
+                                        setAdminGateForm((p) => ({
+                                            ...p,
+                                            password: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="Masukkan password"
+                                    className="mt-1 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141413] placeholder:text-[#595751] focus:border-[#141413] focus:bg-white focus:outline-none"
+                                />
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setAdminGateOpen(false)}
+                                    className="rounded-md border border-[#D4D1C8] bg-white px-3.5 py-2 text-xs font-medium text-[#141413] hover:border-[#141413] cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={adminGateSubmitting}
+                                    className="inline-flex items-center gap-1.5 rounded-md bg-[#B83808] px-4 py-2 text-xs font-semibold text-white hover:bg-[#962C05] disabled:opacity-50 cursor-pointer"
+                                >
+                                    <Lock className="h-3.5 w-3.5" />
+                                    <span>
+                                        {adminGateSubmitting ? 'Memverifikasi...' : 'Masuk Admin'}
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {toast && (
                     <div className="no-print fixed right-4 bottom-4 z-50 max-w-sm">
                         <div
                             className={`rounded-md border px-4 py-3 text-xs font-medium shadow-sm ${
@@ -307,6 +454,7 @@ export default function App() {
                 onNavigate={navigate}
                 onLogout={handleLogout}
                 onUserUpdated={setUser}
+                onRequestAdminSettings={handleOpenAdminGate}
                 onToast={showToast}
                 settings={state?.settings || identity}
                 isOnline={isOnline}
@@ -343,6 +491,111 @@ export default function App() {
                     />
                 )}
             </Suspense>
+
+            {adminGateOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+                    <div className="w-full max-w-sm overflow-hidden rounded-xl border border-[#DEDBD3] bg-white">
+                        <div className="flex items-center justify-between border-b border-[#ECEAE2] bg-[#FAF9F6] px-5 py-4">
+                            <div className="flex items-center gap-2">
+                                <ShieldCheck className="h-4 w-4 text-[#B83808]" />
+                                <h2 className="text-sm font-bold text-[#141413]">
+                                    Login Administrator Diperlukan
+                                </h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setAdminGateOpen(false)}
+                                aria-label="Tutup"
+                                className="rounded p-1 text-[#595751] hover:bg-[#EAE7DF] hover:text-[#141413] cursor-pointer"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleAdminGateSubmit} className="space-y-4 p-5">
+                            <p className="text-xs leading-relaxed text-[#615F59]">
+                                Halaman Pengaturan hanya dapat dibuka oleh Administrator.
+                                Masukkan username dan password Admin untuk melanjutkan.
+                            </p>
+
+                            {adminGateError && (
+                                <div className="rounded-md border border-[#E5C5C1] bg-[#FDF4F3] px-3 py-2 text-xs font-medium text-[#9A2E1B]">
+                                    {adminGateError}
+                                </div>
+                            )}
+
+                            <div>
+                                <label
+                                    htmlFor="admin-gate-username"
+                                    className="block text-xs font-medium text-[#4C4A45]"
+                                >
+                                    Username
+                                </label>
+                                <input
+                                    id="admin-gate-username"
+                                    type="text"
+                                    required
+                                    autoFocus
+                                    autoComplete="username"
+                                    value={adminGateForm.username}
+                                    onChange={(e) =>
+                                        setAdminGateForm((p) => ({
+                                            ...p,
+                                            username: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="Masukkan username"
+                                    className="mt-1 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141413] placeholder:text-[#595751] focus:border-[#141413] focus:bg-white focus:outline-none"
+                                />
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="admin-gate-password"
+                                    className="block text-xs font-medium text-[#4C4A45]"
+                                >
+                                    Password
+                                </label>
+                                <input
+                                    id="admin-gate-password"
+                                    type="password"
+                                    required
+                                    autoComplete="current-password"
+                                    value={adminGateForm.password}
+                                    onChange={(e) =>
+                                        setAdminGateForm((p) => ({
+                                            ...p,
+                                            password: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="Masukkan password"
+                                    className="mt-1 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141413] placeholder:text-[#595751] focus:border-[#141413] focus:bg-white focus:outline-none"
+                                />
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setAdminGateOpen(false)}
+                                    className="rounded-md border border-[#D4D1C8] bg-white px-3.5 py-2 text-xs font-medium text-[#141413] hover:border-[#141413] cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={adminGateSubmitting}
+                                    className="inline-flex items-center gap-1.5 rounded-md bg-[#B83808] px-4 py-2 text-xs font-semibold text-white hover:bg-[#962C05] disabled:opacity-50 cursor-pointer"
+                                >
+                                    <Lock className="h-3.5 w-3.5" />
+                                    <span>
+                                        {adminGateSubmitting ? 'Memverifikasi...' : 'Masuk Admin'}
+                                    </span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {toast && (
                 <div className="fixed right-4 bottom-4 z-50 max-w-sm">

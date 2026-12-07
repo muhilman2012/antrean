@@ -122,11 +122,15 @@ class QueueController extends Controller
                 'status' => QueueTicket::STATUS_CALLING,
                 'call_count' => $ticket->call_count + 1,
                 'called_at' => now(),
-                'last_recalled_at' => now(),
+                'last_recalled_at' => null,
                 'served_at' => null,
             ]);
 
-            $setting->update(['last_rotated_counter' => $counterNumber]);
+            $setting->update([
+                'last_rotated_counter' => $counterNumber,
+                'last_call_event_id' => ((int) $setting->last_call_event_id) + 1,
+                'last_called_ticket_id' => $ticket->id,
+            ]);
 
             return $ticket->fresh();
         });
@@ -153,10 +157,31 @@ class QueueController extends Controller
             ], 422);
         }
 
-        $ticket->update([
-            'call_count' => $ticket->call_count + 1,
-            'last_recalled_at' => now(),
-        ]);
+        if ($ticket->last_recalled_at) {
+            $elapsed = (int) $ticket->last_recalled_at->diffInSeconds(now(), false);
+            if ($elapsed < 60) {
+                $remaining = max(1, 60 - $elapsed);
+
+                return response()->json([
+                    'message' => "Tunggu {$remaining} detik lagi sebelum memanggil ulang.",
+                    'retry_after_seconds' => $remaining,
+                ], 429);
+            }
+        }
+
+        DB::transaction(function () use ($ticket): void {
+            $setting = QueueSetting::query()->lockForUpdate()->first() ?? QueueSetting::current();
+
+            $ticket->update([
+                'call_count' => $ticket->call_count + 1,
+                'last_recalled_at' => now(),
+            ]);
+
+            $setting->update([
+                'last_call_event_id' => ((int) $setting->last_call_event_id) + 1,
+                'last_called_ticket_id' => $ticket->id,
+            ]);
+        });
 
         $setting = QueueSetting::current();
 
@@ -186,6 +211,9 @@ class QueueController extends Controller
         ]);
 
         $setting = QueueSetting::current();
+        if ((int) $setting->last_called_ticket_id === (int) $ticket->id) {
+            $setting->update(['last_called_ticket_id' => null]);
+        }
 
         return response()->json([
             'message' => "Antrian {$ticket->ticket_code} ditandai selesai.",
@@ -213,6 +241,9 @@ class QueueController extends Controller
         ]);
 
         $setting = QueueSetting::current();
+        if ((int) $setting->last_called_ticket_id === (int) $ticket->id) {
+            $setting->update(['last_called_ticket_id' => null]);
+        }
 
         return response()->json([
             'message' => "Antrian {$ticket->ticket_code} dilewati.",
@@ -228,7 +259,10 @@ class QueueController extends Controller
         DB::transaction(function () use ($seedDefault): void {
             QueueTicket::query()->delete();
             $setting = QueueSetting::query()->lockForUpdate()->first() ?? QueueSetting::current();
-            $setting->update(['last_rotated_counter' => 0]);
+            $setting->update([
+                'last_rotated_counter' => 0,
+                'last_called_ticket_id' => null,
+            ]);
 
             if ($seedDefault) {
                 $today = now()->toDateString();
@@ -361,10 +395,14 @@ class QueueController extends Controller
                 'status' => QueueTicket::STATUS_CALLING,
                 'call_count' => $nextWaiting->call_count + 1,
                 'called_at' => now(),
-                'last_recalled_at' => now(),
+                'last_recalled_at' => null,
             ]);
 
-            $setting->update(['last_rotated_counter' => $counterNumber]);
+            $setting->update([
+                'last_rotated_counter' => $counterNumber,
+                'last_call_event_id' => ((int) $setting->last_call_event_id) + 1,
+                'last_called_ticket_id' => $nextWaiting->id,
+            ]);
 
             return $nextWaiting->fresh();
         });
@@ -408,8 +446,8 @@ class QueueController extends Controller
 
         $callingTickets = QueueTicket::query()
             ->where('status', QueueTicket::STATUS_CALLING)
-            ->orderByDesc('last_recalled_at')
-            ->orderByDesc('called_at')
+            ->orderByRaw('COALESCE(last_recalled_at, called_at) DESC')
+            ->orderByDesc('id')
             ->get();
 
         $callingByCounter = $callingTickets->keyBy('counter_number');
@@ -449,6 +487,21 @@ class QueueController extends Controller
             ->filter(fn (QueueTicket $ticket) => $ticket->counter_number !== null && $ticket->counter_number <= $activeCounters)
             ->first()
             ?? $callingTickets->first();
+
+        $eventTicket = $setting->last_called_ticket_id
+            ? $callingTickets->firstWhere('id', (int) $setting->last_called_ticket_id)
+            : null;
+
+        $callEvent = [
+            'id' => (int) ($setting->last_call_event_id ?? 0),
+            'ticket_id' => $eventTicket?->id,
+            'ticket_code' => $eventTicket?->ticket_code,
+            'counter_number' => $eventTicket?->counter_number,
+            'counter_name' => $eventTicket && $eventTicket->counter_number
+                ? $setting->counterName($eventTicket->counter_number)
+                : null,
+            'call_count' => $eventTicket?->call_count ?? 0,
+        ];
 
         $waiting = QueueTicket::query()
             ->where('status', QueueTicket::STATUS_WAITING)
@@ -491,6 +544,8 @@ class QueueController extends Controller
             'counters' => $counters,
             'next_rotation_counter' => $nextRotationCounter,
             'latest_call' => $latestCall?->toPayload($setting),
+            'call_event' => $callEvent,
+            'recall_cooldown_seconds' => 60,
             'waiting' => $waiting->map(fn (QueueTicket $t) => $t->toPayload($setting))->values(),
             'skipped' => $skipped->map(fn (QueueTicket $t) => $t->toPayload($setting))->values(),
             'recent_served' => $recentServed->map(fn (QueueTicket $t) => $t->toPayload($setting))->values(),

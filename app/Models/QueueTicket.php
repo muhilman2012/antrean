@@ -51,6 +51,7 @@ class QueueTicket extends Model
             'call_count' => $this->call_count,
             'called_at' => $this->called_at?->toIso8601String(),
             'last_recalled_at' => $this->last_recalled_at?->toIso8601String(),
+            'recall_available_at' => $this->last_recalled_at?->copy()->addSeconds(60)->toIso8601String(),
             'served_at' => $this->served_at?->toIso8601String(),
             'notes' => $this->notes,
             'created_at' => $this->created_at?->toIso8601String(),

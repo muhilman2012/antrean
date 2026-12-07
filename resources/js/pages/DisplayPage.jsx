@@ -23,6 +23,7 @@ export default function DisplayPage({ state }) {
     const settings = state?.settings;
     const counters = state?.counters || [];
     const latestCall = state?.latest_call;
+    const callEvent = state?.call_event;
     const waiting = state?.waiting || [];
     const stats = state?.stats || {};
 
@@ -37,34 +38,37 @@ export default function DisplayPage({ state }) {
         return () => document.removeEventListener('fullscreenchange', onFsChange);
     }, []);
 
-    // Trigger flash + chime + Indonesian TTS whenever latest_call changes or is recalled
+    // Trigger bell + Indonesian TTS STRICTLY when server monotonic call_event.id increases.
+    // Marking another counter as served/skipped never increments call_event.id, preventing phantom recalls!
     useEffect(() => {
-        if (!latestCall) return;
-        const signature = `${latestCall.id}:${latestCall.call_count}:${latestCall.last_recalled_at || ''}`;
+        if (!callEvent || typeof callEvent.id !== 'number') return;
 
         if (lastAnnouncedRef.current === null) {
-            // Initial load: record current state without speaking stale ticket
-            lastAnnouncedRef.current = signature;
+            lastAnnouncedRef.current = callEvent.id;
             return;
         }
 
-        if (lastAnnouncedRef.current !== signature) {
-            lastAnnouncedRef.current = signature;
-            setFlashKey((k) => k + 1);
-            if (audioUnlocked && settings?.voice_enabled !== false) {
-                announceQueueCall({
-                    ticketCode: latestCall.ticket_code,
-                    counterName: latestCall.counter_name,
-                    voiceEnabled: true,
-                    bellSound: settings?.bell_sound ?? 'classic_chime',
-                    voiceName: settings?.voice_name ?? '',
-                    voiceRate: settings?.voice_rate ?? 0.95,
-                    voicePitch: settings?.voice_pitch ?? 1.0,
-                });
+        if (callEvent.id > lastAnnouncedRef.current) {
+            lastAnnouncedRef.current = callEvent.id;
+            if (callEvent.ticket_code) {
+                setFlashKey((k) => k + 1);
+                if (audioUnlocked && settings?.voice_enabled !== false) {
+                    announceQueueCall({
+                        ticketCode: callEvent.ticket_code,
+                        counterName: callEvent.counter_name,
+                        voiceEnabled: true,
+                        bellSound: settings?.bell_sound ?? 'classic_chime',
+                        voiceName: settings?.voice_name ?? '',
+                        voiceRate: settings?.voice_rate ?? 0.95,
+                        voicePitch: settings?.voice_pitch ?? 1.0,
+                    });
+                }
             }
         }
     }, [
-        latestCall,
+        callEvent?.id,
+        callEvent?.ticket_code,
+        callEvent?.counter_name,
         audioUnlocked,
         settings?.voice_enabled,
         settings?.bell_sound,

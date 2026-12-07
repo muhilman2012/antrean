@@ -4,6 +4,7 @@ import {
     ExternalLink,
     KeyRound,
     LayoutGrid,
+    Lock,
     LogOut,
     Monitor,
     SlidersHorizontal,
@@ -20,6 +21,7 @@ export default function NavigationShell({
     onNavigate,
     onLogout,
     onUserUpdated,
+    onRequestAdminSettings,
     onToast,
     settings,
     isOnline,
@@ -128,6 +130,13 @@ export default function NavigationShell({
                     path: `/konter/${user.counter_token}`,
                     icon: LayoutGrid,
                 },
+                {
+                    key: 'settings-locked',
+                    label: 'Pengaturan',
+                    path: '/settings',
+                    icon: SlidersHorizontal,
+                    locked: true,
+                },
             ]
           : [];
 
@@ -178,7 +187,7 @@ export default function NavigationShell({
                             aria-label="Navigasi Panel"
                             className="flex items-center gap-1 rounded-md border border-[#DEDBD3] bg-[#EAE8E1] p-1"
                         >
-                            {navItems.map(({ key, label, path, icon: Icon }) => {
+                            {navItems.map(({ key, label, path, icon: Icon, locked }) => {
                                 const active =
                                     activeRoute === key ||
                                     (isAdmin && key === 'operator' && activeRoute === 'counter');
@@ -186,7 +195,11 @@ export default function NavigationShell({
                                     <button
                                         key={key}
                                         type="button"
-                                        onClick={() => onNavigate(path)}
+                                        onClick={() =>
+                                            locked
+                                                ? onRequestAdminSettings?.()
+                                                : onNavigate(path)
+                                        }
                                         className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                                             active
                                                 ? 'bg-[#141413] text-[#F5F4F0]'
@@ -195,6 +208,9 @@ export default function NavigationShell({
                                     >
                                         <Icon className="h-3.5 w-3.5" />
                                         <span>{label}</span>
+                                        {locked && (
+                                            <Lock className="h-3 w-3 text-[#595751]" />
+                                        )}
                                     </button>
                                 );
                             })}

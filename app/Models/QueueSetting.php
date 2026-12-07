@@ -44,6 +44,8 @@ class QueueSetting extends Model
         'voice_rate',
         'voice_pitch',
         'last_rotated_counter',
+        'last_call_event_id',
+        'last_called_ticket_id',
     ];
 
     protected $casts = [
@@ -55,6 +57,8 @@ class QueueSetting extends Model
         'queue_start_number' => 'integer',
         'active_counters' => 'integer',
         'last_rotated_counter' => 'integer',
+        'last_call_event_id' => 'integer',
+        'last_called_ticket_id' => 'integer',
     ];
 
     public static function defaultCounterNames(string $label = 'Konter'): array

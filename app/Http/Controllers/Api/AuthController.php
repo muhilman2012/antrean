@@ -20,6 +20,14 @@ class AuthController extends Controller
         $user = $request->user()?->loadMissing('counter');
 
         $payload = $setting->toPayload();
+        $activeCount = max(1, min(10, (int) $payload['active_counters']));
+        $activeCounterOptions = [];
+        for ($i = 1; $i <= $activeCount; $i++) {
+            $activeCounterOptions[] = [
+                'number' => $i,
+                'name' => $setting->counterName($i),
+            ];
+        }
 
         return response()->json([
             'authenticated' => $user !== null,
@@ -33,7 +41,8 @@ class AuthController extends Controller
                 'shortcut_icon_url' => $payload['shortcut_icon_url'],
                 'apple_touch_icon_url' => $payload['apple_touch_icon_url'],
                 'counter_label' => $payload['counter_label'],
-                'active_counters' => $payload['active_counters'],
+                'active_counters' => $activeCount,
+                'active_counter_options' => $activeCounterOptions,
             ],
         ]);
     }
@@ -44,6 +53,8 @@ class AuthController extends Controller
             'username' => ['required', 'string', 'max:100'],
             'password' => ['required', 'string', 'max:120'],
             'remember' => ['nullable', 'boolean'],
+            'login_mode' => ['nullable', 'string', 'in:admin,counter'],
+            'counter_number' => ['nullable', 'integer', 'min:1', 'max:10'],
             'counter_token' => ['nullable', 'string', 'max:64'],
         ]);
 
@@ -57,6 +68,22 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             return response()->json([
                 'message' => 'Username atau password salah.',
+            ], 422);
+        }
+
+        $setting = QueueSetting::current();
+        $counterLabel = trim($setting->counter_label ?: 'Konter');
+        $loginMode = $validated['login_mode'] ?? null;
+
+        if ($loginMode === 'admin' && ! $user->isAdmin()) {
+            return response()->json([
+                'message' => "Akun ini bukan Administrator. Gunakan tab Login {$counterLabel} untuk masuk sebagai petugas.",
+            ], 403);
+        }
+
+        if ($loginMode === 'counter' && $user->isAdmin() && empty($validated['counter_number']) && empty($validated['counter_token'])) {
+            return response()->json([
+                'message' => "Pilih {$counterLabel} tujuan terlebih dahulu atau gunakan tab Login Admin.",
             ], 422);
         }
 
@@ -74,12 +101,22 @@ class AuthController extends Controller
                     'message' => 'Akun ini tidak memiliki izin untuk membuka konter pada tautan tersebut.',
                 ], 403);
             }
+        } elseif (! empty($validated['counter_number'])) {
+            Counter::ensureAllExist();
+            $targetCounter = Counter::query()
+                ->where('number', (int) $validated['counter_number'])
+                ->first();
+
+            if (! $targetCounter || ! $user->canOperateCounter($targetCounter)) {
+                return response()->json([
+                    'message' => "Akun ini tidak memiliki akses ke {$setting->counterName((int) $validated['counter_number'])}.",
+                ], 403);
+            }
         }
 
         Auth::login($user, (bool) ($validated['remember'] ?? true));
         $request->session()->regenerate();
 
-        $setting = QueueSetting::current();
         $payload = $user->fresh('counter')->toAuthPayload($setting);
 
         $redirectTo = '/operator';

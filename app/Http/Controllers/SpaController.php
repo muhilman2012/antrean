@@ -34,6 +34,16 @@ class SpaController extends Controller
 
         $title = $payload['app_title'] ?? 'Pelayanan Terpadu';
         $subtitle = $payload['app_subtitle'] ?? 'Sistem Pemanggilan Antrian Bergilir';
+        $activeCount = max(1, min(10, (int) ($payload['active_counters'] ?? 4)));
+        $activeCounterOptions = [];
+        for ($i = 1; $i <= $activeCount; $i++) {
+            $activeCounterOptions[] = [
+                'number' => $i,
+                'name' => isset($setting)
+                    ? $setting->counterName($i)
+                    : (($payload['counter_label'] ?? 'Konter')." {$i}"),
+            ];
+        }
 
         $bootstrap = [
             'user' => $user,
@@ -46,7 +56,8 @@ class SpaController extends Controller
                 'shortcut_icon_url' => $payload['shortcut_icon_url'] ?? '/favicon-32x32.png',
                 'apple_touch_icon_url' => $payload['apple_touch_icon_url'] ?? '/apple-touch-icon.png',
                 'counter_label' => $payload['counter_label'] ?? 'Konter',
-                'active_counters' => $payload['active_counters'] ?? 4,
+                'active_counters' => $activeCount,
+                'active_counter_options' => $activeCounterOptions,
             ],
             'public_state' => $publicState,
         ];
