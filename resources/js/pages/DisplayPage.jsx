@@ -3,29 +3,144 @@ import {
     ArrowRight,
     Maximize2,
     Minimize2,
-    Moon,
-    Sun,
     Volume2,
     VolumeX,
 } from 'lucide-react';
 import BrandMark from '../components/BrandMark';
 import { announceQueueCall, playChime } from '../lib/announcer';
 
+const THEME_STORAGE_KEY = 'antrian_display_theme';
+
+// Toned anti-glare / anti-DSE themes (no harsh pure white that highlights TV shadow spots)
+const DISPLAY_THEMES = {
+    sand: {
+        key: 'sand',
+        label: 'Krem',
+        swatch: '#DDD6C7',
+        isDark: false,
+        pageBg: 'bg-[#DDD6C7] text-[#181613]',
+        headerBg: 'border-[#BFB7A6] bg-[#D4CCBC]',
+        cardBg: 'border-[#BDB4A2] bg-[#E7E1D4]',
+        cardActiveBg: 'border-[#B83808] bg-[#EFE5D8]',
+        heroBg: 'border-[#24201B] bg-[#E7E1D4]',
+        heroHeadBg: 'border-[#C5BDAE] bg-[#DCD4C4]',
+        mutedText: 'text-[#433F37]',
+        subtleCode: 'text-[#6E675C]',
+        accentText: 'text-[#9E2E06]',
+        badgeIdle: 'bg-[#CFC6B4] text-[#181613]',
+        nextPillFirst: 'border-[#B83808] bg-[#F4DFD4] text-[#9E2E06]',
+        nextPillOther: 'border-[#BDB4A2] bg-[#DBD3C3] text-[#181613]',
+        ctrlBtn: 'border-[#B0A795] bg-[#E7E1D4] text-[#181613] hover:border-[#181613]',
+        ctrlDivider: 'border-[#BFB7A6]',
+        footerBg: 'border-[#181613] bg-[#211E1A] text-[#F2ECE0]',
+        tickerDot: 'text-[#FF8C5A]',
+    },
+    slate: {
+        key: 'slate',
+        label: 'Abu',
+        swatch: '#CFD5DD',
+        isDark: false,
+        pageBg: 'bg-[#CFD5DD] text-[#111827]',
+        headerBg: 'border-[#AEBAC7] bg-[#C4CCD6]',
+        cardBg: 'border-[#AAB6C4] bg-[#DCE1E8]',
+        cardActiveBg: 'border-[#B83808] bg-[#EAE3DF]',
+        heroBg: 'border-[#1F2937] bg-[#DCE1E8]',
+        heroHeadBg: 'border-[#B5C0CE] bg-[#CED5DF]',
+        mutedText: 'text-[#334155]',
+        subtleCode: 'text-[#5C697A]',
+        accentText: 'text-[#9E2E06]',
+        badgeIdle: 'bg-[#BFC8D4] text-[#111827]',
+        nextPillFirst: 'border-[#B83808] bg-[#F2DFD6] text-[#9E2E06]',
+        nextPillOther: 'border-[#AAB6C4] bg-[#CFD6E0] text-[#111827]',
+        ctrlBtn: 'border-[#9BA8B8] bg-[#DCE1E8] text-[#111827] hover:border-[#111827]',
+        ctrlDivider: 'border-[#AEBAC7]',
+        footerBg: 'border-[#111827] bg-[#171E29] text-[#EEF2F6]',
+        tickerDot: 'text-[#FF8C5A]',
+    },
+    sage: {
+        key: 'sage',
+        label: 'Sage',
+        swatch: '#CFDAD3',
+        isDark: false,
+        pageBg: 'bg-[#CFDAD3] text-[#122019]',
+        headerBg: 'border-[#A8BBAE] bg-[#C3D1C8]',
+        cardBg: 'border-[#A5B8AB] bg-[#DCE5DF]',
+        cardActiveBg: 'border-[#B83808] bg-[#EAE4DC]',
+        heroBg: 'border-[#1B2E24] bg-[#DCE5DF]',
+        heroHeadBg: 'border-[#B0C2B6] bg-[#CEDAD2]',
+        mutedText: 'text-[#2E4337]',
+        subtleCode: 'text-[#566C5F]',
+        accentText: 'text-[#9E2E06]',
+        badgeIdle: 'bg-[#BDCBC2] text-[#122019]',
+        nextPillFirst: 'border-[#B83808] bg-[#F3DFD6] text-[#9E2E06]',
+        nextPillOther: 'border-[#A5B8AB] bg-[#CFDAD3] text-[#122019]',
+        ctrlBtn: 'border-[#96AA9D] bg-[#DCE5DF] text-[#122019] hover:border-[#122019]',
+        ctrlDivider: 'border-[#A8BBAE]',
+        footerBg: 'border-[#122019] bg-[#16241C] text-[#ECF3EE]',
+        tickerDot: 'text-[#FF8C5A]',
+    },
+    dark: {
+        key: 'dark',
+        label: 'Gelap',
+        swatch: '#15181D',
+        isDark: true,
+        pageBg: 'bg-[#0E1012] text-[#F5F4F0]',
+        headerBg: 'border-[#23272D] bg-[#13161A]',
+        cardBg: 'border-[#262B33] bg-[#15181D]',
+        cardActiveBg: 'border-[#E05219] bg-[#1E1917]',
+        heroBg: 'border-[#2E343D] bg-[#15181D]',
+        heroHeadBg: 'border-[#23272D] bg-[#191D23]',
+        mutedText: 'text-[#B4BAC6]',
+        subtleCode: 'text-[#848C9C]',
+        accentText: 'text-[#FF7A45]',
+        badgeIdle: 'bg-[#252B34] text-[#D7DCE4]',
+        nextPillFirst: 'border-[#E05219] bg-[#2D1A12] text-[#FF8C5A]',
+        nextPillOther: 'border-[#2C323B] bg-[#1C2027] text-[#E5E8EE]',
+        ctrlBtn: 'border-[#2E343D] bg-[#1B1F25] text-[#E2E5EA] hover:border-[#F5F4F0]',
+        ctrlDivider: 'border-[#23272D]',
+        footerBg: 'border-[#23272D] bg-[#13161A] text-[#E6E9EF]',
+        tickerDot: 'text-[#FF7A45]',
+    },
+};
+
+const THEME_LIST = [
+    DISPLAY_THEMES.sand,
+    DISPLAY_THEMES.slate,
+    DISPLAY_THEMES.sage,
+    DISPLAY_THEMES.dark,
+];
+
 export default function DisplayPage({ state }) {
     const [now, setNow] = useState(() => new Date());
-    const [darkMode, setDarkMode] = useState(true);
+    const [themeKey, setThemeKey] = useState(() => {
+        try {
+            const saved = localStorage.getItem(THEME_STORAGE_KEY);
+            return saved && DISPLAY_THEMES[saved] ? saved : 'sand';
+        } catch {
+            return 'sand';
+        }
+    });
     const [audioUnlocked, setAudioUnlocked] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [flashKey, setFlashKey] = useState(0);
 
     const lastAnnouncedRef = useRef(null);
 
+    const theme = DISPLAY_THEMES[themeKey] || DISPLAY_THEMES.sand;
     const settings = state?.settings;
     const counters = state?.counters || [];
     const latestCall = state?.latest_call;
     const callEvent = state?.call_event;
     const waiting = state?.waiting || [];
     const stats = state?.stats || {};
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(THEME_STORAGE_KEY, themeKey);
+        } catch {
+            // ignore storage errors
+        }
+    }, [themeKey]);
 
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 1000);
@@ -39,7 +154,6 @@ export default function DisplayPage({ state }) {
     }, []);
 
     // Trigger bell + Indonesian TTS STRICTLY when server monotonic call_event.id increases.
-    // Marking another counter as served/skipped never increments call_event.id, preventing phantom recalls!
     useEffect(() => {
         if (!callEvent || typeof callEvent.id !== 'number') return;
 
@@ -111,23 +225,33 @@ export default function DisplayPage({ state }) {
         year: 'numeric',
     });
 
-    // Adaptive layout for 1 to 10 counters so every count looks intentional on TV screens
+    // Adaptive counter layout optimized for 65-80" TV screens (zero orphaned empty space)
+    const count = counters.length;
+    const isHorizontalRowCards = count <= 3;
+
     const counterGridClass = (() => {
-        const n = counters.length;
-        if (n === 1) return 'grid-cols-1';
-        if (n === 2) return 'grid-cols-1 sm:grid-cols-2';
-        if (n <= 4) return 'grid-cols-2';
-        if (n <= 6) return 'grid-cols-2 md:grid-cols-3';
-        if (n <= 8) return 'grid-cols-2 md:grid-cols-4';
-        return 'grid-cols-2 md:grid-cols-3 xl:grid-cols-5';
+        if (count <= 3) return 'grid-cols-1';
+        if (count === 4) return 'grid-cols-1 sm:grid-cols-2';
+        if (count <= 6) return 'grid-cols-2 lg:grid-cols-3';
+        if (count <= 8) return 'grid-cols-2 lg:grid-cols-4';
+        return 'grid-cols-2 lg:grid-cols-5';
+    })();
+
+    // Per user requirement: Loket title in each card is ALWAYS larger than the ticket number inside it
+    const counterTitleSizeClass = (() => {
+        if (count <= 2) return 'text-[clamp(3rem,5.2vw,6.2rem)]';
+        if (count === 3) return 'text-[clamp(2.6rem,4.4vw,5.2rem)]';
+        if (count === 4) return 'text-[clamp(2.35rem,3.7vw,4.5rem)]';
+        if (count <= 6) return 'text-[clamp(2rem,2.9vw,3.5rem)]';
+        return 'text-[clamp(1.65rem,2.3vw,2.75rem)]';
     })();
 
     const counterCodeSizeClass = (() => {
-        const n = counters.length;
-        if (n <= 2) return 'text-6xl xl:text-7xl';
-        if (n <= 4) return 'text-5xl xl:text-6xl';
-        if (n <= 6) return 'text-4xl xl:text-5xl';
-        return 'text-3xl xl:text-4xl';
+        if (count <= 2) return 'text-[clamp(2.4rem,4vw,4.7rem)]';
+        if (count === 3) return 'text-[clamp(2.1rem,3.4vw,4rem)]';
+        if (count === 4) return 'text-[clamp(1.85rem,2.85vw,3.4rem)]';
+        if (count <= 6) return 'text-[clamp(1.55rem,2.2vw,2.65rem)]';
+        return 'text-[clamp(1.3rem,1.75vw,2.1rem)]';
     })();
 
     const tickerText =
@@ -135,62 +259,75 @@ export default function DisplayPage({ state }) {
         'Selamat datang. Mohon menunggu nomor antrian Anda dipanggil pada layar display.';
 
     return (
-        <div
-            className={`flex min-h-screen flex-col transition-colors ${
-                darkMode
-                    ? 'bg-[#0E1012] text-[#F5F4F0]'
-                    : 'bg-[#F5F4F0] text-[#141413]'
-            }`}
-        >
-            {/* Top Civic Signage Header */}
-            <header
-                className={`border-b px-6 py-4 sm:px-8 ${
-                    darkMode
-                        ? 'border-[#23272D] bg-[#13161A]'
-                        : 'border-[#DEDBD3] bg-white'
-                }`}
-            >
-                <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4">
-                    <div className="flex min-w-0 items-center gap-4">
+        <div className={`flex min-h-screen flex-col transition-colors ${theme.pageBg}`}>
+            {/* Full-bleed TV Signage Header */}
+            <header className={`border-b-2 px-6 py-4 lg:px-10 lg:py-5 ${theme.headerBg}`}>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex min-w-0 items-center gap-4 lg:gap-5">
                         <BrandMark
                             logoUrl={settings?.logo_url}
                             title={settings?.app_title}
-                            size="lg"
-                            dark={darkMode}
+                            size="xl"
+                            dark={theme.isDark}
                         />
                         <div className="min-w-0">
-                            <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">
+                            <h1 className="truncate text-2xl font-extrabold tracking-tight sm:text-4xl xl:text-5xl">
                                 {settings?.app_title || 'Pelayanan Terpadu'}
                             </h1>
                             <p
-                                className={`truncate text-sm ${
-                                    darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                }`}
+                                className={`mt-0.5 truncate text-sm font-semibold sm:text-lg xl:text-2xl ${theme.mutedText}`}
                             >
                                 {settings?.app_subtitle || 'Sistem Pemanggilan Antrian Bergilir'}
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-4 lg:gap-6">
                         <div className="text-right">
-                            <p className="tabular-code text-2xl font-bold leading-none sm:text-3xl">
+                            <p className="tabular-code text-3xl font-extrabold leading-none sm:text-4xl xl:text-5xl">
                                 {timeStr}
                             </p>
                             <p
-                                className={`mt-1 text-xs font-medium ${
-                                    darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                }`}
+                                className={`mt-1 text-xs font-semibold sm:text-base xl:text-xl ${theme.mutedText}`}
                             >
                                 {dateStr}
                             </p>
                         </div>
 
                         <div
-                            className={`flex items-center gap-1.5 border-l pl-4 ${
-                                darkMode ? 'border-[#23272D]' : 'border-[#DEDBD3]'
-                            }`}
+                            className={`flex flex-wrap items-center gap-2 border-l-2 pl-4 lg:pl-5 ${theme.ctrlDivider}`}
                         >
+                            {/* 4-Theme Swatch Switcher (Krem / Abu / Sage / Gelap) */}
+                            <div
+                                role="group"
+                                aria-label="Tema Warna Layar"
+                                className={`flex items-center gap-1 rounded-md border p-1 ${theme.ctrlBtn}`}
+                            >
+                                {THEME_LIST.map((t) => {
+                                    const active = themeKey === t.key;
+                                    return (
+                                        <button
+                                            key={t.key}
+                                            type="button"
+                                            onClick={() => setThemeKey(t.key)}
+                                            title={`Tema ${t.label}`}
+                                            className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                                                active
+                                                    ? 'bg-[#141413] text-white'
+                                                    : 'opacity-80 hover:opacity-100'
+                                            }`}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className="h-3 w-3 rounded-full border border-black/30"
+                                                style={{ backgroundColor: t.swatch }}
+                                            />
+                                            <span className="hidden xl:inline">{t.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
                             <button
                                 type="button"
                                 onClick={handleToggleAudio}
@@ -199,18 +336,16 @@ export default function DisplayPage({ state }) {
                                         ? 'Suara panggilan aktif'
                                         : 'Klik untuk mengaktifkan suara panggilan'
                                 }
-                                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-bold transition-colors sm:text-sm cursor-pointer ${
                                     audioUnlocked
                                         ? 'border-[#B83808] bg-[#B83808] text-white'
-                                        : darkMode
-                                          ? 'border-[#2E343D] bg-[#1B1F25] text-[#D4D7DC] hover:border-[#F5F4F0]'
-                                          : 'border-[#D4D1C8] bg-[#FAF9F6] text-[#141413] hover:border-[#141413]'
+                                        : theme.ctrlBtn
                                 }`}
                             >
                                 {audioUnlocked ? (
-                                    <Volume2 className="h-4 w-4" />
+                                    <Volume2 className="h-4 w-4 sm:h-5 sm:w-5" />
                                 ) : (
-                                    <VolumeX className="h-4 w-4" />
+                                    <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" />
                                 )}
                                 <span className="hidden sm:inline">
                                     {audioUnlocked ? 'Suara Aktif' : 'Aktifkan Suara'}
@@ -219,31 +354,15 @@ export default function DisplayPage({ state }) {
 
                             <button
                                 type="button"
-                                onClick={() => setDarkMode((v) => !v)}
-                                title={darkMode ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
-                                className={`rounded border p-2 transition-colors cursor-pointer ${
-                                    darkMode
-                                        ? 'border-[#2E343D] bg-[#1B1F25] text-[#D4D7DC] hover:border-[#F5F4F0]'
-                                        : 'border-[#D4D1C8] bg-[#FAF9F6] text-[#141413] hover:border-[#141413]'
-                                }`}
-                            >
-                                {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                            </button>
-
-                            <button
-                                type="button"
                                 onClick={handleToggleFullscreen}
                                 title={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
-                                className={`rounded border p-2 transition-colors cursor-pointer ${
-                                    darkMode
-                                        ? 'border-[#2E343D] bg-[#1B1F25] text-[#D4D7DC] hover:border-[#F5F4F0]'
-                                        : 'border-[#D4D1C8] bg-[#FAF9F6] text-[#141413] hover:border-[#141413]'
-                                }`}
+                                aria-label={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+                                className={`rounded-md border p-2 transition-colors cursor-pointer ${theme.ctrlBtn}`}
                             >
                                 {isFullscreen ? (
-                                    <Minimize2 className="h-4 w-4" />
+                                    <Minimize2 className="h-4 w-4 sm:h-5 sm:w-5" />
                                 ) : (
-                                    <Maximize2 className="h-4 w-4" />
+                                    <Maximize2 className="h-4 w-4 sm:h-5 sm:w-5" />
                                 )}
                             </button>
                         </div>
@@ -251,51 +370,39 @@ export default function DisplayPage({ state }) {
                 </div>
             </header>
 
-            {/* Main Split Board */}
-            <main className="mx-auto grid w-full max-w-[1680px] flex-1 grid-cols-1 gap-6 p-6 sm:p-8 lg:grid-cols-12">
-                {/* Left Hero: Current Active Call */}
+            {/* Full-bleed Main Split Board */}
+            <main className="grid w-full flex-1 grid-cols-1 gap-6 p-6 lg:grid-cols-12 lg:gap-8 lg:p-8">
+                {/* Left Hero: Active Queue Call (5 cols) */}
                 <section className="flex flex-col gap-5 lg:col-span-5">
                     <div
                         key={flashKey}
-                        className={`flex flex-1 flex-col justify-between overflow-hidden rounded-xl border ${
+                        className={`flex flex-1 flex-col justify-between overflow-hidden rounded-2xl border-2 ${
                             flashKey > 0 ? 'animate-call-flash' : ''
-                        } ${
-                            darkMode
-                                ? 'border-[#2B3038] bg-[#15181D]'
-                                : 'border-[#141413] bg-white'
-                        }`}
+                        } ${theme.heroBg}`}
                     >
                         <div
-                            className={`flex items-center justify-between border-b px-6 py-4 ${
-                                darkMode
-                                    ? 'border-[#23272D] bg-[#191D23]'
-                                    : 'border-[#ECEAE2] bg-[#FAF9F6]'
-                            }`}
+                            className={`flex items-center justify-between gap-2 border-b-2 px-6 py-4 lg:px-7 lg:py-5 ${theme.heroHeadBg}`}
                         >
-                            <span className={`text-xs font-bold uppercase tracking-[0.18em] ${darkMode ? 'text-[#FF7A45]' : 'text-[#B83808]'}`}>
+                            <span
+                                className={`text-sm font-extrabold uppercase tracking-[0.14em] sm:text-lg xl:text-2xl ${theme.accentText}`}
+                            >
                                 Nomor Antrian Dipanggil
                             </span>
                             <span
-                                className={`tabular-code text-xs font-medium ${
-                                    darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                }`}
+                                className={`tabular-code text-sm font-bold sm:text-base xl:text-xl ${theme.mutedText}`}
                             >
                                 {latestCall ? `Panggilan ke-${latestCall.call_count}` : 'Menunggu'}
                             </span>
                         </div>
 
-                        <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+                        <div className="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
                             {latestCall ? (
                                 <>
-                                    <div className="tabular-code text-[clamp(4.5rem,9vw,8.5rem)] font-bold leading-none tracking-tight">
+                                    <div className="tabular-code text-[clamp(5.2rem,11.5vw,13rem)] font-extrabold leading-none tracking-tight">
                                         {latestCall.ticket_code}
                                     </div>
                                     {latestCall.notes && (
-                                        <p
-                                            className={`mt-4 text-lg font-medium ${
-                                                darkMode ? 'text-[#A6ACB7]' : 'text-[#4C4A45]'
-                                            }`}
-                                        >
+                                        <p className="mt-5 text-2xl font-bold sm:text-3xl xl:text-4xl">
                                             {latestCall.notes}
                                         </p>
                                     )}
@@ -303,16 +410,12 @@ export default function DisplayPage({ state }) {
                             ) : (
                                 <>
                                     <div
-                                        className={`tabular-code text-[clamp(4rem,8vw,7rem)] font-bold leading-none ${
-                                            darkMode ? 'text-[#7A8291]' : 'text-[#76736C]'
-                                        }`}
+                                        className={`tabular-code text-[clamp(4.5rem,9vw,10rem)] font-extrabold leading-none ${theme.subtleCode}`}
                                     >
                                         ---
                                     </div>
                                     <p
-                                        className={`mt-4 text-sm ${
-                                            darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                        }`}
+                                        className={`mt-4 text-base font-semibold sm:text-xl xl:text-2xl ${theme.mutedText}`}
                                     >
                                         Belum ada nomor yang dipanggil saat ini
                                     </p>
@@ -320,12 +423,12 @@ export default function DisplayPage({ state }) {
                             )}
                         </div>
 
-                        <div className="flex items-center justify-between gap-4 bg-[#B83808] px-6 py-5 text-white">
-                            <span className="text-xs font-bold uppercase tracking-[0.16em] text-white">
+                        <div className="flex flex-wrap items-center justify-between gap-4 bg-[#B83808] px-6 py-5 text-white lg:px-7 lg:py-6">
+                            <span className="text-sm font-extrabold uppercase tracking-[0.14em] text-white sm:text-lg xl:text-2xl">
                                 Silakan Menuju
                             </span>
-                            <div className="flex items-center gap-2.5 text-2xl font-bold tracking-tight sm:text-3xl">
-                                <ArrowRight className="h-6 w-6 shrink-0" />
+                            <div className="flex items-center gap-3 text-3xl font-extrabold tracking-tight sm:text-4xl xl:text-6xl">
+                                <ArrowRight className="h-7 w-7 shrink-0 sm:h-9 sm:w-9 xl:h-12 xl:w-12" />
                                 <span>
                                     {latestCall?.counter_name ||
                                         `${settings?.counter_label || 'Konter'} —`}
@@ -336,26 +439,18 @@ export default function DisplayPage({ state }) {
 
                     {/* Up Next Strip */}
                     <div
-                        className={`flex items-center justify-between gap-4 rounded-xl border px-6 py-4 ${
-                            darkMode
-                                ? 'border-[#23272D] bg-[#15181D]'
-                                : 'border-[#DEDBD3] bg-white'
-                        }`}
+                        className={`flex items-center justify-between gap-4 rounded-2xl border-2 px-6 py-5 ${theme.cardBg}`}
                     >
-                        <div>
+                        <div className="min-w-0">
                             <p
-                                className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
-                                    darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                }`}
+                                className={`text-sm font-extrabold uppercase tracking-[0.12em] sm:text-base xl:text-xl ${theme.mutedText}`}
                             >
                                 Antrian Berikutnya
                             </p>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                                 {waiting.length === 0 ? (
                                     <span
-                                        className={`text-xs ${
-                                            darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                        }`}
+                                        className={`text-sm font-semibold sm:text-lg xl:text-xl ${theme.mutedText}`}
                                     >
                                         Tidak ada daftar tunggu
                                     </span>
@@ -363,14 +458,10 @@ export default function DisplayPage({ state }) {
                                     waiting.slice(0, 4).map((t, idx) => (
                                         <span
                                             key={t.id}
-                                            className={`tabular-code rounded border px-2.5 py-1 text-sm font-bold ${
+                                            className={`tabular-code rounded-lg border-2 px-3.5 py-1.5 text-xl font-extrabold sm:text-2xl xl:text-3xl ${
                                                 idx === 0
-                                                    ? darkMode
-                                                        ? 'border-[#D9480F] bg-[#2A1912] text-[#FF8C5A]'
-                                                        : 'border-[#D9480F] bg-[#FEF3EE] text-[#B83B0B]'
-                                                    : darkMode
-                                                      ? 'border-[#2A2F37] bg-[#1B1F26] text-[#D0D4DC]'
-                                                      : 'border-[#DEDBD3] bg-[#FAF9F6] text-[#141413]'
+                                                    ? theme.nextPillFirst
+                                                    : theme.nextPillOther
                                             }`}
                                         >
                                             {t.ticket_code}
@@ -381,108 +472,90 @@ export default function DisplayPage({ state }) {
                         </div>
                         <div className="shrink-0 text-right">
                             <p
-                                className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${
-                                    darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                }`}
+                                className={`text-sm font-extrabold uppercase tracking-[0.12em] sm:text-base xl:text-xl ${theme.mutedText}`}
                             >
                                 Menunggu
                             </p>
-                            <p className="tabular-code mt-0.5 text-2xl font-bold">
+                            <p className="tabular-code mt-1 text-3xl font-extrabold sm:text-4xl xl:text-5xl">
                                 {stats.waiting ?? 0}
                             </p>
                         </div>
                     </div>
                 </section>
 
-                {/* Right Matrix: 1-10 Active Counters */}
+                {/* Right Matrix: 1-10 Active Counters (7 cols) */}
                 <section className="flex flex-col lg:col-span-7">
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-3 flex items-center justify-between gap-3">
                         <p
-                            className={`text-xs font-bold uppercase tracking-[0.16em] ${
-                                darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                            }`}
+                            className={`text-sm font-extrabold uppercase tracking-[0.14em] sm:text-lg xl:text-2xl ${theme.mutedText}`}
                         >
                             Status {counters.length} {settings?.counter_label || 'Konter'} Aktif
                         </p>
                         <p
-                            className={`tabular-code text-xs ${
-                                darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                            }`}
+                            className={`tabular-code text-sm font-bold sm:text-lg xl:text-2xl ${theme.mutedText}`}
                         >
                             Total dilayani: {stats.served ?? 0}
                         </p>
                     </div>
 
-                    <div className={`grid flex-1 gap-4 ${counterGridClass}`}>
+                    <div className={`grid flex-1 gap-4 lg:gap-5 ${counterGridClass}`}>
                         {counters.map((counter) => {
                             const current = counter.current_ticket;
                             const isLatest =
-                                latestCall &&
-                                current &&
-                                latestCall.id === current.id;
+                                latestCall && current && latestCall.id === current.id;
 
                             return (
                                 <div
                                     key={counter.number}
-                                    className={`relative flex flex-col justify-between overflow-hidden rounded-xl border p-5 transition-colors ${
-                                        isLatest
-                                            ? darkMode
-                                                ? 'border-[#D9480F] bg-[#1B1817]'
-                                                : 'border-[#D9480F] bg-[#FFF8F5]'
-                                            : darkMode
-                                              ? 'border-[#23272D] bg-[#15181D]'
-                                              : 'border-[#DEDBD3] bg-white'
-                                    }`}
+                                    className={`relative flex overflow-hidden rounded-2xl border-2 p-6 transition-colors lg:p-7 ${
+                                        isHorizontalRowCards
+                                            ? 'flex-col justify-between gap-4 sm:flex-row sm:items-center'
+                                            : 'flex-col justify-between gap-4'
+                                    } ${isLatest ? theme.cardActiveBg : theme.cardBg}`}
                                 >
                                     {isLatest && (
-                                        <span className="absolute inset-y-0 left-0 w-1.5 bg-[#D9480F]" />
+                                        <span className="absolute inset-y-0 left-0 w-2.5 bg-[#B83808]" />
                                     )}
 
-                                    <div className="flex items-start justify-between gap-2">
+                                    {/* Counter Name (Always larger than ticket code inside card) */}
+                                    <div className="flex min-w-0 items-center gap-4 pl-1">
+                                        <span
+                                            className={`tabular-code flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-lg font-extrabold sm:h-14 sm:w-14 sm:text-2xl ${
+                                                isLatest
+                                                    ? 'bg-[#B83808] text-white'
+                                                    : theme.badgeIdle
+                                            }`}
+                                        >
+                                            {String(counter.number).padStart(2, '0')}
+                                        </span>
+
                                         <div className="min-w-0">
                                             <p
-                                                className={`truncate text-sm font-semibold ${
-                                                    isLatest
-                                                        ? darkMode ? 'text-[#FF7A45]' : 'text-[#B83808]'
-                                                        : darkMode
-                                                          ? 'text-[#D0D4DC]'
-                                                          : 'text-[#141413]'
+                                                className={`truncate font-extrabold leading-tight tracking-tight ${counterTitleSizeClass} ${
+                                                    isLatest ? theme.accentText : ''
                                                 }`}
                                             >
                                                 {counter.name}
                                             </p>
                                             <p
-                                                className={`text-[11px] ${
-                                                    darkMode ? 'text-[#A4AAB6]' : 'text-[#595751]'
-                                                }`}
+                                                className={`mt-1 text-sm font-semibold sm:text-base xl:text-xl ${theme.mutedText}`}
                                             >
                                                 {current ? 'Sedang melayani' : 'Tersedia'}
                                             </p>
                                         </div>
-
-                                        <span
-                                            className={`tabular-code flex h-7 w-7 shrink-0 items-center justify-center rounded text-xs font-bold ${
-                                                isLatest
-                                                    ? 'bg-[#B83808] text-white'
-                                                    : darkMode
-                                                      ? 'bg-[#22272F] text-[#B8BEC8]'
-                                                      : 'bg-[#ECEAE2] text-[#141413]'
-                                            }`}
-                                        >
-                                            {String(counter.number).padStart(2, '0')}
-                                        </span>
                                     </div>
 
-                                    <div className="mt-5">
+                                    {/* Ticket Number inside Card (bold & clear, sized below Loket name) */}
+                                    <div
+                                        className={
+                                            isHorizontalRowCards
+                                                ? 'shrink-0 sm:text-right'
+                                                : 'mt-2 border-t border-black/10 pt-4'
+                                        }
+                                    >
                                         <p
-                                            className={`tabular-code font-bold leading-none ${counterCodeSizeClass} ${
-                                                current
-                                                    ? darkMode
-                                                        ? 'text-[#F5F4F0]'
-                                                        : 'text-[#141413]'
-                                                    : darkMode
-                                                      ? 'text-[#7A8291]'
-                                                      : 'text-[#76736C]'
+                                            className={`tabular-code font-extrabold leading-none ${counterCodeSizeClass} ${
+                                                current ? '' : theme.subtleCode
                                             }`}
                                         >
                                             {current ? current.ticket_code : '---'}
@@ -495,23 +568,17 @@ export default function DisplayPage({ state }) {
                 </section>
             </main>
 
-            {/* Bottom Ticker Band */}
-            <footer
-                className={`overflow-hidden border-t py-3 ${
-                    darkMode
-                        ? 'border-[#23272D] bg-[#13161A] text-[#C8CCD4]'
-                        : 'border-[#DEDBD3] bg-[#141413] text-[#F5F4F0]'
-                }`}
-            >
-                <div className="ticker-track text-sm font-medium tracking-wide">
-                    <span className="px-10">{tickerText}</span>
-                    <span className="text-[#D9480F]">•</span>
-                    <span className="px-10">{tickerText}</span>
-                    <span className="text-[#D9480F]">•</span>
-                    <span className="px-10">{tickerText}</span>
-                    <span className="text-[#D9480F]">•</span>
-                    <span className="px-10">{tickerText}</span>
-                    <span className="text-[#D9480F]">•</span>
+            {/* Enlarged High-Visibility Running Text Ticker */}
+            <footer className={`overflow-hidden border-t-2 py-4 lg:py-5 ${theme.footerBg}`}>
+                <div className="ticker-track text-xl font-bold tracking-wide sm:text-2xl xl:text-3xl">
+                    <span className="px-12">{tickerText}</span>
+                    <span className={theme.tickerDot}>•</span>
+                    <span className="px-12">{tickerText}</span>
+                    <span className={theme.tickerDot}>•</span>
+                    <span className="px-12">{tickerText}</span>
+                    <span className={theme.tickerDot}>•</span>
+                    <span className="px-12">{tickerText}</span>
+                    <span className={theme.tickerDot}>•</span>
                 </div>
             </footer>
         </div>
