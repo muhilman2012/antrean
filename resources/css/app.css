@@ -98,8 +98,10 @@
         background: #ffffff;
         color: #000000;
         text-align: center;
-        font-family: var(--font-sans);
-        line-height: 1.2;
+        font-family: Arial, Helvetica, sans-serif;
+        font-weight: 700;
+        line-height: 1.22;
+        -webkit-font-smoothing: none;
         page-break-inside: avoid;
         break-inside: avoid;
     }
@@ -110,71 +112,103 @@
     }
 
     #thermal-receipt .tr-logo {
-        max-height: 8mm;
-        max-width: 24mm;
-        margin: 0 auto 1.5mm;
+        max-height: 11mm;
+        max-width: 28mm;
+        margin: 0 auto 1.8mm;
         object-fit: contain;
-        filter: grayscale(100%) contrast(160%);
+        filter: grayscale(100%) brightness(58%) contrast(300%);
     }
 
     #thermal-receipt .tr-title {
-        font-size: 9.5pt;
-        font-weight: 700;
+        font-size: 10pt;
+        font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.03em;
         margin: 0;
         color: #000000;
     }
 
+    #thermal-receipt[data-paper='80mm'] .tr-title {
+        font-size: 11.5pt;
+    }
+
     #thermal-receipt .tr-subtitle {
-        font-size: 7pt;
-        margin: 0.5mm 0 0;
+        font-size: 8.5pt;
+        font-weight: 700;
+        margin: 0.8mm 0 0;
         color: #000000;
+    }
+
+    #thermal-receipt[data-paper='80mm'] .tr-subtitle {
+        font-size: 9.5pt;
     }
 
     #thermal-receipt .tr-divider {
         border: 0;
-        border-top: 1px dashed #000000;
-        margin: 2mm 0;
+        border-top: 1.5px dashed #000000;
+        margin: 2.2mm 0;
     }
 
     #thermal-receipt .tr-label {
-        font-size: 7pt;
-        font-weight: 700;
+        font-size: 8.5pt;
+        font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.14em;
+        letter-spacing: 0.12em;
         margin: 0;
+        color: #000000;
+    }
+
+    #thermal-receipt[data-paper='80mm'] .tr-label {
+        font-size: 9.5pt;
     }
 
     #thermal-receipt .tr-code {
-        font-family: var(--font-mono);
+        font-family: 'Arial Black', Arial, Helvetica, sans-serif;
         font-variant-numeric: tabular-nums;
-        font-size: 28pt;
-        font-weight: 700;
-        line-height: 1.02;
-        letter-spacing: -0.02em;
+        font-size: 30pt;
+        font-weight: 900;
+        line-height: 1.05;
+        letter-spacing: 0.02em;
         margin: 1mm 0;
         color: #000000;
     }
 
     #thermal-receipt[data-paper='80mm'] .tr-code {
-        font-size: 34pt;
+        font-size: 36pt;
     }
 
     #thermal-receipt .tr-note {
-        font-size: 7.5pt;
-        font-weight: 600;
-        margin: 0.5mm 0 0;
+        font-size: 9pt;
+        font-weight: 700;
+        margin: 0.8mm 0 0;
+        color: #000000;
+    }
+
+    #thermal-receipt[data-paper='80mm'] .tr-note {
+        font-size: 10.5pt;
     }
 
     #thermal-receipt .tr-meta {
-        font-family: var(--font-mono);
-        font-size: 7pt;
+        font-family: Arial, Helvetica, sans-serif;
+        font-variant-numeric: tabular-nums;
+        font-size: 8.5pt;
+        font-weight: 700;
         margin: 0;
+        color: #000000;
+    }
+
+    #thermal-receipt[data-paper='80mm'] .tr-meta {
+        font-size: 9.5pt;
     }
 
     #thermal-receipt .tr-foot {
-        font-size: 7pt;
+        font-size: 8.5pt;
+        font-weight: 700;
         margin: 0.8mm 0 0;
+        color: #000000;
+    }
+
+    #thermal-receipt[data-paper='80mm'] .tr-foot {
+        font-size: 9.5pt;
     }
 }
