@@ -23,6 +23,52 @@ import {
 
 const COUNTER_LABEL_PRESETS = ['Konter', 'Loket', 'Meja', 'Poli', 'Ruang', 'Kasir'];
 
+const DISPLAY_THEME_OPTIONS = [
+    { value: 'sand', label: 'Krem Hangat', swatch: '#DDD6C7' },
+    { value: 'slate', label: 'Abu Batu', swatch: '#CFD5DD' },
+    { value: 'sage', label: 'Hijau Sage', swatch: '#CFDAD3' },
+    { value: 'dark', label: 'Gelap', swatch: '#15181D' },
+];
+
+const DISPLAY_SCALE_PRESETS = [
+    {
+        label: 'Laptop / vMix 1080p',
+        values: {
+            global_scale: 90,
+            counter_title_scale: 95,
+            ticket_code_scale: 95,
+            ticker_scale: 95,
+        },
+    },
+    {
+        label: 'Standar (100%)',
+        values: {
+            global_scale: 100,
+            counter_title_scale: 100,
+            ticket_code_scale: 100,
+            ticker_scale: 100,
+        },
+    },
+    {
+        label: 'TV Besar 65–80"',
+        values: {
+            global_scale: 115,
+            counter_title_scale: 120,
+            ticket_code_scale: 110,
+            ticker_scale: 120,
+        },
+    },
+];
+
+const DEFAULT_DISPLAY_PREFS = {
+    theme: 'sand',
+    global_scale: 100,
+    counter_title_scale: 100,
+    ticket_code_scale: 100,
+    ticker_scale: 100,
+    hide_controls: false,
+};
+
 export default function SettingsPage({ state, onStateChange, onToast, onAuthRefresh }) {
     const settings = state?.settings;
     const fileInputRef = useRef(null);
@@ -43,6 +89,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
         voice_name: '',
         voice_rate: 0.95,
         voice_pitch: 1.0,
+        display_prefs: { ...DEFAULT_DISPLAY_PREFS },
     });
 
     const [availableVoices, setAvailableVoices] = useState([]);
@@ -86,6 +133,10 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
             voice_name: s.voice_name || '',
             voice_rate: s.voice_rate ?? 0.95,
             voice_pitch: s.voice_pitch ?? 1.0,
+            display_prefs: {
+                ...DEFAULT_DISPLAY_PREFS,
+                ...(s.display_prefs || {}),
+            },
         }),
         [],
     );
@@ -166,6 +217,15 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                 active_counters: Number(form.active_counters),
                 voice_rate: Number(form.voice_rate),
                 voice_pitch: Number(form.voice_pitch),
+                display_prefs: {
+                    ...DEFAULT_DISPLAY_PREFS,
+                    ...(form.display_prefs || {}),
+                    global_scale: Number(form.display_prefs?.global_scale ?? 100),
+                    counter_title_scale: Number(form.display_prefs?.counter_title_scale ?? 100),
+                    ticket_code_scale: Number(form.display_prefs?.ticket_code_scale ?? 100),
+                    ticker_scale: Number(form.display_prefs?.ticker_scale ?? 100),
+                    hide_controls: Boolean(form.display_prefs?.hide_controls),
+                },
             });
             const fresh = await queueApi.getState();
             onStateChange(fresh);
@@ -908,16 +968,191 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                         </div>
                     </section>
                 </div>
+
+                {/* Section 5: Live Display TV & vMix Sizing Controls */}
+                <section className="overflow-hidden rounded-lg border border-[#DEDBD3] bg-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE2] bg-[#FAF9F6] px-5 py-3.5">
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#141413]">
+                            5. Skala & Tema Layar Display TV / vMix (Sinkron Otomatis)
+                        </h3>
+                        <span className="tabular-code text-[11px] text-[#595751]">
+                            URL bersih vMix: /display?clean=1
+                        </span>
+                    </div>
+
+                    <div className="space-y-5 p-5">
+                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                            <div>
+                                <p className="text-xs font-medium text-[#4C4A45]">
+                                    Tema Warna Display (Anti-Silau & Anti-Shadow)
+                                </p>
+                                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                    {DISPLAY_THEME_OPTIONS.map((opt) => {
+                                        const active =
+                                            (form.display_prefs?.theme || 'sand') === opt.value;
+                                        return (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() =>
+                                                    updateForm((prev) => ({
+                                                        ...prev,
+                                                        display_prefs: {
+                                                            ...DEFAULT_DISPLAY_PREFS,
+                                                            ...(prev.display_prefs || {}),
+                                                            theme: opt.value,
+                                                        },
+                                                    }))
+                                                }
+                                                className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                                                    active
+                                                        ? 'border-[#141413] bg-[#141413] text-white'
+                                                        : 'border-[#DEDBD3] bg-[#FAF9F6] text-[#141413] hover:border-[#141413]'
+                                                }`}
+                                            >
+                                                <span
+                                                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/30"
+                                                    style={{ backgroundColor: opt.swatch }}
+                                                />
+                                                <span className="truncate">{opt.label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div>
+                                <p className="text-xs font-medium text-[#4C4A45]">
+                                    Preset Ukuran Layar Cepat
+                                </p>
+                                <div className="mt-2 grid grid-cols-3 gap-2">
+                                    {DISPLAY_SCALE_PRESETS.map((preset) => (
+                                        <button
+                                            key={preset.label}
+                                            type="button"
+                                            onClick={() =>
+                                                updateForm((prev) => ({
+                                                    ...prev,
+                                                    display_prefs: {
+                                                        ...DEFAULT_DISPLAY_PREFS,
+                                                        ...(prev.display_prefs || {}),
+                                                        ...preset.values,
+                                                    },
+                                                }))
+                                            }
+                                            className="rounded-md border border-[#DEDBD3] bg-[#FAF9F6] px-2.5 py-2 text-[11px] font-semibold text-[#141413] transition-colors hover:border-[#141413] hover:bg-white cursor-pointer"
+                                        >
+                                            {preset.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {[
+                                {
+                                    key: 'global_scale',
+                                    label: 'Skala Keseluruhan',
+                                    min: 70,
+                                    max: 145,
+                                },
+                                {
+                                    key: 'counter_title_scale',
+                                    label: 'Ukuran Tulisan Loket',
+                                    min: 70,
+                                    max: 160,
+                                },
+                                {
+                                    key: 'ticket_code_scale',
+                                    label: 'Ukuran Angka Antrean',
+                                    min: 70,
+                                    max: 160,
+                                },
+                                {
+                                    key: 'ticker_scale',
+                                    label: 'Ukuran Running Text',
+                                    min: 70,
+                                    max: 160,
+                                },
+                            ].map((slider) => {
+                                const val =
+                                    form.display_prefs?.[slider.key] ??
+                                    DEFAULT_DISPLAY_PREFS[slider.key];
+                                return (
+                                    <div
+                                        key={slider.key}
+                                        className="rounded-md border border-[#ECEAE2] bg-[#FAF9F6] p-3"
+                                    >
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="font-medium text-[#4C4A45]">
+                                                {slider.label}
+                                            </span>
+                                            <span className="tabular-code font-bold text-[#141413]">
+                                                {val}%
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min={slider.min}
+                                            max={slider.max}
+                                            step={5}
+                                            value={val}
+                                            onChange={(e) =>
+                                                updateForm((prev) => ({
+                                                    ...prev,
+                                                    display_prefs: {
+                                                        ...DEFAULT_DISPLAY_PREFS,
+                                                        ...(prev.display_prefs || {}),
+                                                        [slider.key]: Number(e.target.value),
+                                                    },
+                                                }))
+                                            }
+                                            className="mt-2 w-full accent-[#B83808]"
+                                        />
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <label className="flex items-center justify-between gap-3 rounded-md border border-[#ECEAE2] bg-[#FAF9F6] px-4 py-3 cursor-pointer">
+                            <div>
+                                <p className="text-xs font-semibold text-[#141413]">
+                                    Mode Bersih vMix / TV (Sembunyikan Tombol Kontrol Display)
+                                </p>
+                                <p className="text-[11px] text-[#615F59]">
+                                    Menyembunyikan tombol tema, suara, dan fullscreen di pojok kanan
+                                    atas layar Display agar tampilan ke TV/vMix bersih total.
+                                </p>
+                            </div>
+                            <input
+                                type="checkbox"
+                                checked={Boolean(form.display_prefs?.hide_controls)}
+                                onChange={(e) =>
+                                    updateForm((prev) => ({
+                                        ...prev,
+                                        display_prefs: {
+                                            ...DEFAULT_DISPLAY_PREFS,
+                                            ...(prev.display_prefs || {}),
+                                            hide_controls: e.target.checked,
+                                        },
+                                    }))
+                                }
+                                className="h-4 w-4 accent-[#B83808]"
+                            />
+                        </label>
+                    </div>
+                </section>
             </form>
 
-            {/* Section 5: Security — Accounts & UUID Counter Tokens (independent forms) */}
+            {/* Section 6: Security — Counter Accounts & UUID Counter Tokens (independent forms) */}
             {accessData && (
                 <section className="mt-6 overflow-hidden rounded-lg border border-[#DEDBD3] bg-white">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE2] bg-[#FAF9F6] px-5 py-3.5">
                         <div className="flex items-center gap-2">
                             <ShieldCheck className="h-4 w-4 text-[#B83808]" />
                             <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#141413]">
-                                5. Akun Petugas & Token Tautan Konter (UUID)
+                                6. Akun Petugas & Token Tautan Konter (UUID)
                             </h3>
                         </div>
                         <button

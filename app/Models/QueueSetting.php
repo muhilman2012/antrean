@@ -7,6 +7,15 @@ use Illuminate\Support\Facades\Storage;
 
 class QueueSetting extends Model
 {
+    public const DEFAULT_DISPLAY_PREFS = [
+        'theme' => 'sand',
+        'global_scale' => 100,
+        'counter_title_scale' => 100,
+        'ticket_code_scale' => 100,
+        'ticker_scale' => 100,
+        'hide_controls' => false,
+    ];
+
     public const DEFAULTS = [
         'app_title' => 'Pelayanan Terpadu',
         'app_subtitle' => 'Sistem Pemanggilan Antrian Bergilir',
@@ -43,6 +52,7 @@ class QueueSetting extends Model
         'voice_name',
         'voice_rate',
         'voice_pitch',
+        'display_prefs',
         'last_rotated_counter',
         'last_call_event_id',
         'last_called_ticket_id',
@@ -50,6 +60,7 @@ class QueueSetting extends Model
 
     protected $casts = [
         'counter_names' => 'array',
+        'display_prefs' => 'array',
         'voice_enabled' => 'boolean',
         'voice_rate' => 'float',
         'voice_pitch' => 'float',
@@ -115,6 +126,25 @@ class QueueSetting extends Model
         return $names[(string) $number] ?? "{$this->counter_label} {$number}";
     }
 
+    public function resolvedDisplayPrefs(): array
+    {
+        $stored = is_array($this->display_prefs) ? $this->display_prefs : [];
+        $theme = in_array($stored['theme'] ?? '', ['sand', 'slate', 'sage', 'dark'], true)
+            ? $stored['theme']
+            : self::DEFAULT_DISPLAY_PREFS['theme'];
+
+        $clamp = static fn ($val, $fallback) => max(65, min(160, (int) ($val ?? $fallback)));
+
+        return [
+            'theme' => $theme,
+            'global_scale' => $clamp($stored['global_scale'] ?? null, self::DEFAULT_DISPLAY_PREFS['global_scale']),
+            'counter_title_scale' => $clamp($stored['counter_title_scale'] ?? null, self::DEFAULT_DISPLAY_PREFS['counter_title_scale']),
+            'ticket_code_scale' => $clamp($stored['ticket_code_scale'] ?? null, self::DEFAULT_DISPLAY_PREFS['ticket_code_scale']),
+            'ticker_scale' => $clamp($stored['ticker_scale'] ?? null, self::DEFAULT_DISPLAY_PREFS['ticker_scale']),
+            'hide_controls' => (bool) ($stored['hide_controls'] ?? false),
+        ];
+    }
+
     public function toPayload(): array
     {
         $logoUrl = null;
@@ -169,6 +199,7 @@ class QueueSetting extends Model
             'voice_name' => $this->voice_name ?: '',
             'voice_rate' => (float) $this->voice_rate,
             'voice_pitch' => (float) ($this->voice_pitch ?? 1.00),
+            'display_prefs' => $this->resolvedDisplayPrefs(),
             'last_rotated_counter' => (int) $this->last_rotated_counter,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

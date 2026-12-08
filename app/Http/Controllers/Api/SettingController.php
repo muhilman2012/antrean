@@ -37,6 +37,13 @@ class SettingController extends Controller
             'voice_name' => ['sometimes', 'nullable', 'string', 'max:120'],
             'voice_rate' => ['sometimes', 'numeric', 'min:0.6', 'max:1.4'],
             'voice_pitch' => ['sometimes', 'numeric', 'min:0.6', 'max:1.4'],
+            'display_prefs' => ['sometimes', 'array'],
+            'display_prefs.theme' => ['sometimes', 'string', 'in:sand,slate,sage,dark'],
+            'display_prefs.global_scale' => ['sometimes', 'integer', 'min:65', 'max:160'],
+            'display_prefs.counter_title_scale' => ['sometimes', 'integer', 'min:65', 'max:160'],
+            'display_prefs.ticket_code_scale' => ['sometimes', 'integer', 'min:65', 'max:160'],
+            'display_prefs.ticker_scale' => ['sometimes', 'integer', 'min:65', 'max:160'],
+            'display_prefs.hide_controls' => ['sometimes', 'boolean'],
         ]);
 
         $setting = QueueSetting::current();
@@ -63,6 +70,13 @@ class SettingController extends Controller
                 }
             }
             $validated['counter_names'] = $merged;
+        }
+
+        if (array_key_exists('display_prefs', $validated)) {
+            $validated['display_prefs'] = array_merge(
+                $setting->resolvedDisplayPrefs(),
+                $validated['display_prefs'],
+            );
         }
 
         if (isset($validated['active_counters']) && $setting->last_rotated_counter > (int) $validated['active_counters']) {
@@ -142,6 +156,7 @@ class SettingController extends Controller
 
         $defaults = QueueSetting::DEFAULTS;
         $defaults['counter_names'] = QueueSetting::defaultCounterNames($defaults['counter_label']);
+        $defaults['display_prefs'] = QueueSetting::DEFAULT_DISPLAY_PREFS;
         $setting->update($defaults);
 
         return response()->json([
