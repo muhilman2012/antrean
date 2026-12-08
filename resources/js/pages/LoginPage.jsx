@@ -138,7 +138,7 @@ export default function LoginPage({
                                 {pendingCounterToken
                                     ? `Masukkan akun petugas ${counterLabel.toLowerCase()} terkait atau Admin untuk membuka tautan ini.`
                                     : loginMode === 'admin'
-                                      ? 'Kelola pengaturan sistem, identitas, jumlah konter, dan tautan petugas.'
+                                      ? `Kelola pengaturan sistem, identitas, jumlah ${counterLabel.toLowerCase()}, dan tautan petugas.`
                                       : `Masuk untuk langsung membuka halaman pemanggilan ${counterLabel.toLowerCase()} Anda.`}
                             </p>
                         </div>

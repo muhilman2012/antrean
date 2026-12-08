@@ -60,11 +60,12 @@ export default function CounterDeskPage({
             .catch((err) => {
                 if (cancelled) return;
                 setResolvedCounter(null);
+                const fallbackLabel = (state?.settings?.counter_label || 'Konter').toLowerCase();
                 setAccessError({
                     status: err.status || 404,
                     message:
                         err.message ||
-                        'Tautan token konter tidak valid atau tidak memiliki izin.',
+                        `Tautan token ${fallbackLabel} tidak valid atau tidak memiliki izin.`,
                 });
                 onActiveCounterResolved?.(null);
             })
@@ -78,6 +79,9 @@ export default function CounterDeskPage({
     }, [counterToken]);
 
     const settings = state?.settings;
+    const counterLabel = settings?.counter_label || 'Konter';
+    const counterLabelLower = counterLabel.toLowerCase();
+    const counterSlug = settings?.counter_slug || 'konter';
     const counters = state?.counters || [];
     const waiting = state?.waiting || [];
     const skipped = state?.skipped || [];
@@ -149,7 +153,7 @@ export default function CounterDeskPage({
         return (
             <main className="mx-auto max-w-xl px-4 py-14 sm:px-6">
                 <div className="rounded-xl border border-[#DEDBD3] bg-white p-8 text-center text-xs text-[#615F59]">
-                    Memverifikasi token & izin konter...
+                    Memverifikasi token & izin {counterLabelLower}...
                 </div>
             </main>
         );
@@ -164,8 +168,8 @@ export default function CounterDeskPage({
                     </div>
                     <h2 className="mt-4 text-lg font-bold text-[#141413]">
                         {accessError?.status === 403
-                            ? 'Akses Konter Ditolak'
-                            : 'Tautan Konter Tidak Valid'}
+                            ? `Akses ${counterLabel} Ditolak`
+                            : `Tautan ${counterLabel} Tidak Valid`}
                     </h2>
                     <p className="mt-2 text-xs leading-relaxed text-[#615F59]">
                         {accessError?.message ||
@@ -179,16 +183,18 @@ export default function CounterDeskPage({
                                 className="inline-flex items-center gap-1.5 rounded-md bg-[#141413] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2B2B29] cursor-pointer"
                             >
                                 <ArrowLeft className="h-3.5 w-3.5" />
-                                <span>Kembali ke Daftar Konter</span>
+                                <span>Kembali ke Daftar {counterLabel}</span>
                             </button>
                         ) : user?.counter_token ? (
                             <button
                                 type="button"
-                                onClick={() => onNavigate(`/konter/${user.counter_token}`)}
+                                onClick={() =>
+                                    onNavigate(`/${counterSlug}/${user.counter_token}`)
+                                }
                                 className="inline-flex items-center gap-1.5 rounded-md bg-[#B83808] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#962C05] cursor-pointer"
                             >
                                 <KeyRound className="h-3.5 w-3.5" />
-                                <span>Buka {user.counter_name || 'Konter Saya'}</span>
+                                <span>Buka {user.counter_name || `${counterLabel} Saya`}</span>
                             </button>
                         ) : null}
                     </div>
@@ -212,7 +218,8 @@ export default function CounterDeskPage({
                         <span className="tabular-code font-semibold text-[#141413]">
                             1–{activeCounterCount}
                         </span>{' '}
-                        konter. Hubungi Admin untuk mengaktifkan konter ini.
+                        {counterLabelLower}. Hubungi Admin untuk mengaktifkan {counterLabelLower}{' '}
+                        ini.
                     </p>
                     {user?.is_admin && (
                         <div className="mt-6 flex flex-wrap justify-center gap-2.5">
@@ -222,7 +229,7 @@ export default function CounterDeskPage({
                                 className="inline-flex items-center gap-1.5 rounded-md bg-[#141413] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#2B2B29] cursor-pointer"
                             >
                                 <ArrowLeft className="h-3.5 w-3.5" />
-                                <span>Daftar Konter</span>
+                                <span>Daftar {counterLabel}</span>
                             </button>
                             <button
                                 type="button"
@@ -230,7 +237,7 @@ export default function CounterDeskPage({
                                 className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D1C8] bg-white px-4 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#141413] cursor-pointer"
                             >
                                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                                <span>Atur Jumlah Konter</span>
+                                <span>Atur Jumlah {counterLabel}</span>
                             </button>
                         </div>
                     )}
@@ -259,7 +266,7 @@ export default function CounterDeskPage({
                             className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D1C8] bg-white px-3 py-2 text-xs font-medium text-[#4C4A45] transition-colors hover:border-[#141413] hover:text-[#141413] cursor-pointer"
                         >
                             <ArrowLeft className="h-3.5 w-3.5" />
-                            <span>Semua Konter</span>
+                            <span>Semua {counterLabel}</span>
                         </button>
                     )}
 
@@ -294,7 +301,9 @@ export default function CounterDeskPage({
                                     }`}
                                 />
                                 <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141413]">
-                                    {current ? 'Sedang Melayani' : 'Konter Siap Memanggil'}
+                                    {current
+                                        ? 'Sedang Melayani'
+                                        : `${counterLabel} Siap Memanggil`}
                                 </span>
                             </div>
                             <span className="tabular-code text-xs font-medium text-[#615F59]">
@@ -349,7 +358,9 @@ export default function CounterDeskPage({
                                 className="inline-flex w-full items-center justify-center gap-2.5 rounded-lg bg-[#B83808] px-5 py-4 text-base font-semibold text-white transition-colors hover:bg-[#962C05] disabled:opacity-45 cursor-pointer"
                             >
                                 <Forward className="h-5 w-5" />
-                                <span>Panggil Antrian Berikutnya ke {counter.name}</span>
+                                <span>
+                                    Selesai & Panggil Antrean Selanjutnya ke {counter.name}
+                                </span>
                             </button>
 
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -449,7 +460,7 @@ export default function CounterDeskPage({
                                     { key: 'skipped', label: `Lewat (${stats.skipped ?? 0})` },
                                     {
                                         key: 'served',
-                                        label: `Riwayat Konter (${counterServedHistory.length})`,
+                                        label: `Riwayat ${counterLabel} (${counterServedHistory.length})`,
                                     },
                                 ].map((tab) => (
                                     <button

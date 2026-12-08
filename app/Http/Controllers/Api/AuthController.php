@@ -41,6 +41,7 @@ class AuthController extends Controller
                 'shortcut_icon_url' => $payload['shortcut_icon_url'],
                 'apple_touch_icon_url' => $payload['apple_touch_icon_url'],
                 'counter_label' => $payload['counter_label'],
+                'counter_slug' => $payload['counter_slug'],
                 'active_counters' => $activeCount,
                 'active_counter_options' => $activeCounterOptions,
             ],
@@ -119,11 +120,12 @@ class AuthController extends Controller
 
         $payload = $user->fresh('counter')->toAuthPayload($setting);
 
+        $slug = $setting->counterSlug();
         $redirectTo = '/operator';
         if ($targetCounter) {
-            $redirectTo = "/konter/{$targetCounter->access_token}";
+            $redirectTo = "/{$slug}/{$targetCounter->access_token}";
         } elseif ($user->isCounter() && $payload['counter_token']) {
-            $redirectTo = "/konter/{$payload['counter_token']}";
+            $redirectTo = "/{$slug}/{$payload['counter_token']}";
         }
 
         return response()->json([

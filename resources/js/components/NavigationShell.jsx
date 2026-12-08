@@ -117,17 +117,20 @@ export default function NavigationShell({
         }
     };
 
+    const counterLabel = settings?.counter_label || 'Konter';
+    const counterSlug = settings?.counter_slug || 'konter';
+
     const navItems = isAdmin
         ? [
-              { key: 'operator', label: 'Konter', path: '/operator', icon: LayoutGrid },
+              { key: 'operator', label: counterLabel, path: '/operator', icon: LayoutGrid },
               { key: 'settings', label: 'Pengaturan', path: '/settings', icon: SlidersHorizontal },
           ]
         : user?.counter_token
           ? [
                 {
                     key: 'counter',
-                    label: user.counter_name || 'Konter Saya',
-                    path: `/konter/${user.counter_token}`,
+                    label: user.counter_name || `${counterLabel} Saya`,
+                    path: `/${counterSlug}/${user.counter_token}`,
                     icon: LayoutGrid,
                 },
                 {

@@ -319,10 +319,19 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
         }
     };
 
+    const counterLabel = form.counter_label?.trim() || settings?.counter_label || 'Konter';
+    const counterLabelLower = counterLabel.toLowerCase();
+    const counterSlug = settings?.counter_slug || 'konter';
+    const previewSlug =
+        counterLabel
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'konter';
+
     const handleRegenerateToken = async (number) => {
         if (
             !window.confirm(
-                `Acak ulang token tautan untuk Konter ${number}? Tautan lama langsung tidak berlaku.`,
+                `Acak ulang token tautan untuk ${counterLabel} ${number}? Tautan lama langsung tidak berlaku.`,
             )
         ) {
             return;
@@ -344,7 +353,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
     const handleRegenerateAll = async () => {
         if (
             !window.confirm(
-                'Acak ulang SEMUA token tautan Konter 1–10? Semua tautan lama akan langsung tidak berlaku.',
+                `Acak ulang SEMUA token tautan ${counterLabel} 1–10? Semua tautan lama akan langsung tidak berlaku.`,
             )
         ) {
             return;
@@ -364,7 +373,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
     };
 
     const handleCopyCounterLink = async (counter) => {
-        const fullUrl = `${window.location.origin}/konter/${counter.access_token}`;
+        const fullUrl = `${window.location.origin}/${counterSlug}/${counter.access_token}`;
         try {
             await navigator.clipboard.writeText(fullUrl);
             setCopiedCounter(counter.number);
@@ -406,7 +415,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                             Konfigurasi Administrator
                         </p>
                         <h2 className="mt-0.5 text-xl font-bold tracking-tight text-[#141413]">
-                            Identitas, Logo, Konter & Keamanan Akses
+                            Identitas, Logo, {counterLabel} & Keamanan Akses
                         </h2>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -561,7 +570,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                 <section className="overflow-hidden rounded-lg border border-[#DEDBD3] bg-white">
                     <div className="border-b border-[#ECEAE2] bg-[#FAF9F6] px-5 py-3.5">
                         <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#141413]">
-                            2. Konter Pemanggilan (Adjust 1–10 Konter)
+                            2. {counterLabel} Pemanggilan (Adjust 1–10 {counterLabel})
                         </h3>
                     </div>
 
@@ -570,10 +579,10 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                             <div>
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-medium text-[#4C4A45]">
-                                        Jumlah Konter Aktif
+                                        Jumlah {counterLabel} Aktif
                                     </label>
                                     <span className="tabular-code text-sm font-bold text-[#B83808]">
-                                        {form.active_counters} Konter
+                                        {form.active_counters} {counterLabel}
                                     </span>
                                 </div>
                                 <div className="mt-2 grid grid-cols-5 gap-1.5 sm:grid-cols-10">
@@ -616,7 +625,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
 
                             <div>
                                 <label className="block text-xs font-medium text-[#4C4A45]">
-                                    Sebutan Umum Konter
+                                    Sebutan Umum (Navbar, Tampilan & Link URL)
                                 </label>
                                 <input
                                     type="text"
@@ -631,6 +640,12 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                     }
                                     className="mt-1.5 w-full rounded-md border border-[#D4D1C8] bg-[#FAF9F6] px-3.5 py-2 text-sm text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
                                 />
+                                <p className="mt-1.5 text-[11px] text-[#595751]">
+                                    Format tautan URL:{' '}
+                                    <span className="tabular-code font-semibold text-[#141413]">
+                                        /{previewSlug}/{'{uuid}'}
+                                    </span>
+                                </p>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                     {COUNTER_LABEL_PRESETS.map((preset) => (
                                         <button
@@ -652,7 +667,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
 
                         <div className="border-t border-[#ECEAE2] pt-4">
                             <p className="mb-3 text-xs font-medium text-[#4C4A45]">
-                                Nama Masing-masing Konter Aktif (1–{form.active_counters})
+                                Nama Masing-masing {counterLabel} Aktif (1–{form.active_counters})
                             </p>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                                 {Array.from({ length: form.active_counters }, (_, idx) => {
@@ -789,7 +804,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                         Suara Pemanggilan Otomatis (Bahasa Indonesia)
                                     </p>
                                     <p className="text-[11px] text-[#615F59]">
-                                        Memainkan bel pembuka lalu memanggil nomor & konter tujuan
+                                        Memainkan bel pembuka lalu memanggil nomor & {counterLabelLower} tujuan
                                     </p>
                                 </div>
                                 <input
@@ -1152,7 +1167,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                         <div className="flex items-center gap-2">
                             <ShieldCheck className="h-4 w-4 text-[#B83808]" />
                             <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#141413]">
-                                6. Akun Petugas & Token Tautan Konter (UUID)
+                                6. Akun Petugas & Token Tautan {counterLabel} (UUID)
                             </h3>
                         </div>
                         <button
@@ -1170,7 +1185,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                         {/* Counter Accounts & UUID Links Table */}
                         <div className="p-5">
                             <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#615F59]">
-                                Akun Petugas & Token Tautan Per Konter (1–10)
+                                Akun Petugas & Token Tautan Per {counterLabel} (1–10)
                             </p>
                             <div className="divide-y divide-[#EFECE6] rounded-lg border border-[#EAE7DF]">
                                 {(accessData.counters || []).map((c) => {
@@ -1206,7 +1221,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#615F59]">
                                                     <KeyRound className="h-3 w-3 shrink-0" />
                                                     <span className="tabular-code truncate">
-                                                        /konter/{shortToken}
+                                                        /{counterSlug}/{shortToken}
                                                     </span>
                                                 </div>
                                             </div>
@@ -1216,7 +1231,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                                     <div className="lg:col-span-2">
                                                         <input
                                                             type="text"
-                                                            aria-label={`Username Konter ${c.number}`}
+                                                            aria-label={`Username ${counterLabel} ${c.number}`}
                                                             value={draft.username}
                                                             onChange={(e) =>
                                                                 setUserDrafts((prev) => ({
@@ -1233,7 +1248,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                                     <div className="lg:col-span-3">
                                                         <input
                                                             type="password"
-                                                            aria-label={`Password Baru Konter ${c.number}`}
+                                                            aria-label={`Password Baru ${counterLabel} ${c.number}`}
                                                             placeholder="Password baru (opsional)"
                                                             value={draft.password}
                                                             onChange={(e) =>
@@ -1281,7 +1296,7 @@ export default function SettingsPage({ state, onStateChange, onToast, onAuthRefr
                                                             onClick={() =>
                                                                 handleRegenerateToken(c.number)
                                                             }
-                                                            title="Acak ulang token UUID konter ini"
+                                                            title={`Acak ulang token UUID ${counterLabelLower} ini`}
                                                             className="inline-flex items-center gap-1 rounded border border-[#D4D1C8] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#4C4A45] hover:border-[#9A2E1B] hover:text-[#9A2E1B] disabled:opacity-40 cursor-pointer"
                                                         >
                                                             <RefreshCw className="h-3 w-3" />

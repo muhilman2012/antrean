@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class QueueSetting extends Model
 {
@@ -126,6 +127,31 @@ class QueueSetting extends Model
         return $names[(string) $number] ?? "{$this->counter_label} {$number}";
     }
 
+    public function counterSlug(): string
+    {
+        $reserved = [
+            'login',
+            'operator',
+            'display',
+            'kiosk',
+            'ambil-nomor',
+            'settings',
+            'api',
+            'storage',
+            'up',
+            'build',
+            'audio',
+        ];
+
+        $slug = Str::slug(trim((string) ($this->counter_label ?: 'konter')));
+
+        if ($slug === '' || in_array($slug, $reserved, true)) {
+            return 'konter';
+        }
+
+        return $slug;
+    }
+
     public function resolvedDisplayPrefs(): array
     {
         $stored = is_array($this->display_prefs) ? $this->display_prefs : [];
@@ -191,6 +217,7 @@ class QueueSetting extends Model
             'default_preview_code' => $this->formatTicketCode($this->queue_start_number),
             'active_counters' => max(1, min(10, (int) $this->active_counters)),
             'counter_label' => $this->counter_label,
+            'counter_slug' => $this->counterSlug(),
             'counter_names' => $this->resolvedCounterNames(),
             'ticker_text' => $this->ticker_text ?? '',
             'voice_enabled' => (bool) $this->voice_enabled,

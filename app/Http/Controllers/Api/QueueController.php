@@ -304,10 +304,11 @@ class QueueController extends Controller
         }
 
         $setting = QueueSetting::current();
+        $label = trim($setting->counter_label ?: 'Konter');
         $activeCounters = max(1, min(10, (int) $setting->active_counters));
         if ($counter->number > $activeCounters) {
             return response()->json([
-                'message' => "Konter ini saat ini tidak aktif (konter aktif: 1–{$activeCounters}).",
+                'message' => "{$label} ini saat ini tidak aktif ({$label} aktif: 1–{$activeCounters}).",
             ], 422);
         }
 

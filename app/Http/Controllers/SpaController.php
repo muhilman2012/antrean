@@ -26,6 +26,7 @@ class SpaController extends Controller
                 'apple_touch_icon_url' => '/apple-touch-icon.png',
                 'logo_url' => null,
                 'counter_label' => 'Konter',
+                'counter_slug' => 'konter',
                 'active_counters' => 4,
             ];
             $publicState = null;
@@ -56,6 +57,7 @@ class SpaController extends Controller
                 'shortcut_icon_url' => $payload['shortcut_icon_url'] ?? '/favicon-32x32.png',
                 'apple_touch_icon_url' => $payload['apple_touch_icon_url'] ?? '/apple-touch-icon.png',
                 'counter_label' => $payload['counter_label'] ?? 'Konter',
+                'counter_slug' => $payload['counter_slug'] ?? 'konter',
                 'active_counters' => $activeCount,
                 'active_counter_options' => $activeCounterOptions,
             ],

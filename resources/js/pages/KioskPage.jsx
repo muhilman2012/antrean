@@ -461,7 +461,7 @@ export default function KioskPage({ state, onStateChange, onToast }) {
 
                 <footer className="border-t border-[#DEDBD3] bg-white px-6 py-3 text-center text-xs text-[#615F59]">
                     {settings?.ticker_text?.trim() ||
-                        'Terima kasih telah menunggu dengan tertib. Perhatikan layar display untuk konter tujuan Anda.'}
+                        `Terima kasih telah menunggu dengan tertib. Perhatikan layar display untuk ${(settings?.counter_label || 'Konter').toLowerCase()} tujuan Anda.`}
                 </footer>
             </div>
 

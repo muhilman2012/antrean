@@ -76,8 +76,11 @@ class AdminAccessController extends Controller
             $counter->regenerateToken();
         }
 
+        $setting = QueueSetting::current();
+        $label = trim($setting->counter_label ?: 'Konter');
+
         return response()->json([
-            'message' => 'Seluruh token tautan Konter 1–10 berhasil diacak ulang.',
+            'message' => "Seluruh token tautan {$label} 1–10 berhasil diacak ulang.",
         ]);
     }
 

@@ -21,24 +21,43 @@ function readBootstrap() {
     }
 }
 
+const RESERVED_PATHS = new Set([
+    '',
+    'display',
+    'kiosk',
+    'ambil-nomor',
+    'login',
+    'settings',
+    'operator',
+    'api',
+    'storage',
+    'build',
+    'audio',
+    'up',
+]);
+
 function resolveLocation(pathname) {
     const clean = (pathname || '/').replace(/\/+$/, '') || '/';
-    if (clean === '/display') return { name: 'display', counterToken: null };
+    if (clean === '/display') return { name: 'display', counterSlug: null, counterToken: null };
     if (clean === '/kiosk' || clean === '/ambil-nomor') {
-        return { name: 'kiosk', counterToken: null };
+        return { name: 'kiosk', counterSlug: null, counterToken: null };
     }
-    if (clean === '/login') return { name: 'login', counterToken: null };
-    if (clean === '/settings') return { name: 'settings', counterToken: null };
+    if (clean === '/login') return { name: 'login', counterSlug: null, counterToken: null };
+    if (clean === '/settings') return { name: 'settings', counterSlug: null, counterToken: null };
+    if (clean === '/operator' || clean === '/') {
+        return { name: 'operator', counterSlug: null, counterToken: null };
+    }
 
-    const counterMatch = clean.match(/^\/(?:konter|counter)\/([^/]+)$/i);
-    if (counterMatch) {
+    const counterMatch = clean.match(/^\/([a-z0-9-]+)\/([^/]+)$/i);
+    if (counterMatch && !RESERVED_PATHS.has(counterMatch[1].toLowerCase())) {
         return {
             name: 'counter',
-            counterToken: decodeURIComponent(counterMatch[1]),
+            counterSlug: counterMatch[1].toLowerCase(),
+            counterToken: decodeURIComponent(counterMatch[2]),
         };
     }
 
-    return { name: 'operator', counterToken: null };
+    return { name: 'operator', counterSlug: null, counterToken: null };
 }
 
 const initialBootstrap = readBootstrap();
@@ -59,6 +78,11 @@ export default function App() {
     const [adminGateForm, setAdminGateForm] = useState({ username: '', password: '' });
     const [adminGateError, setAdminGateError] = useState('');
     const [adminGateSubmitting, setAdminGateSubmitting] = useState(false);
+
+    const counterSlug =
+        state?.settings?.counter_slug || identity?.counter_slug || 'konter';
+    const counterLabel =
+        state?.settings?.counter_label || identity?.counter_label || 'Konter';
 
     const isPublicStandalone =
         location.name === 'display' || location.name === 'kiosk';
@@ -154,31 +178,44 @@ export default function App() {
     useEffect(() => {
         if (!authChecked) return;
 
+        // Normalize counter URL slug when counter_label changes (e.g. /konter/uuid -> /loket/uuid)
+        if (
+            location.name === 'counter' &&
+            location.counterToken &&
+            location.counterSlug &&
+            counterSlug &&
+            location.counterSlug !== counterSlug
+        ) {
+            const canonical = `/${counterSlug}/${location.counterToken}`;
+            window.history.replaceState({}, '', canonical);
+            setLocation((prev) => ({ ...prev, counterSlug }));
+            return;
+        }
+
         if (location.name === 'login' && user) {
             if (user.is_admin) {
                 navigate('/operator');
             } else if (user.counter_token) {
-                navigate(`/konter/${user.counter_token}`);
+                navigate(`/${counterSlug}/${user.counter_token}`);
             }
             return;
         }
 
         if (user && !user.is_admin) {
             if (location.name === 'settings') {
-                // Counter staff attempting to visit /settings directly -> prompt Admin login!
                 setAdminGateError('');
                 setAdminGateForm({ username: '', password: '' });
                 setAdminGateOpen(true);
                 if (user.counter_token) {
-                    navigate(`/konter/${user.counter_token}`);
+                    navigate(`/${counterSlug}/${user.counter_token}`);
                 }
             } else if (location.name === 'operator') {
                 if (user.counter_token) {
-                    navigate(`/konter/${user.counter_token}`);
+                    navigate(`/${counterSlug}/${user.counter_token}`);
                 }
             }
         }
-    }, [authChecked, user, location.name, navigate]);
+    }, [authChecked, user, location.name, location.counterSlug, location.counterToken, counterSlug, navigate]);
 
     useEffect(() => {
         const metaSource = state?.settings || identity;
@@ -192,7 +229,7 @@ export default function App() {
             else if (location.name === 'settings') suffix = 'Pengaturan';
             else if (location.name === 'login') suffix = 'Masuk';
             else if (location.name === 'operator') suffix = 'Panel Admin';
-            else if (location.name === 'counter') suffix = activeCounterName || 'Konter';
+            else if (location.name === 'counter') suffix = activeCounterName || counterLabel;
             document.title = `${title} — ${suffix}`;
 
             const appleTitle = document.getElementById('app-apple-title');
@@ -232,7 +269,7 @@ export default function App() {
             redirectTo ||
                 (loggedInUser.is_admin
                     ? '/operator'
-                    : `/konter/${loggedInUser.counter_token}`),
+                    : `/${counterSlug}/${loggedInUser.counter_token}`),
         );
     };
 

@@ -18,6 +18,9 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
     const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
     const settings = state?.settings;
+    const counterLabel = settings?.counter_label || 'Konter';
+    const counterLabelLower = counterLabel.toLowerCase();
+    const counterSlug = settings?.counter_slug || 'konter';
     const counters = state?.counters || [];
     const stats = state?.stats || {};
     const activeCounterCount = settings?.active_counters || 4;
@@ -52,7 +55,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
 
     const handleCopyLink = async (counter) => {
         if (!counter.access_token) return;
-        const fullUrl = `${window.location.origin}/konter/${counter.access_token}`;
+        const fullUrl = `${window.location.origin}/${counterSlug}/${counter.access_token}`;
         try {
             await navigator.clipboard.writeText(fullUrl);
             setCopiedNumber(counter.number);
@@ -95,11 +98,15 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                             Panel Admin • Tautan Token Terproteksi
                         </p>
                         <h2 className="mt-1 text-xl font-bold tracking-tight text-[#141413]">
-                            Pilih & Bagikan {settings?.counter_label || 'Konter'}
+                            Pilih & Bagikan {counterLabel}
                         </h2>
                         <p className="mt-1 text-xs leading-relaxed text-[#615F59]">
-                            Setiap konter memiliki tautan UUID unik dan akun petugas terpisah.
-                            Salin tautan untuk perangkat petugas atau acak ulang token kapan saja.
+                            Setiap {counterLabelLower} memiliki tautan UUID unik (
+                            <span className="tabular-code font-medium text-[#141413]">
+                                /{counterSlug}/…
+                            </span>
+                            ) dan akun petugas terpisah. Salin tautan untuk perangkat petugas atau
+                            acak ulang token kapan saja.
                         </p>
                     </div>
 
@@ -108,10 +115,10 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                         <div className="flex items-center justify-between gap-2">
                             <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#615F59]">
-                                    Jumlah Konter Aktif (1–10)
+                                    Jumlah {counterLabel} Aktif (1–10)
                                 </p>
                                 <p className="mt-0.5 text-xs text-[#615F59]">
-                                    Ubah jumlah konter sewaktu-waktu
+                                    Ubah jumlah {counterLabelLower} sewaktu-waktu
                                 </p>
                             </div>
                             <div className="flex items-center gap-1">
@@ -119,7 +126,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                                     type="button"
                                     disabled={activeCounterCount <= 1 || busyKey !== null}
                                     onClick={() => handleAdjustCounters(activeCounterCount - 1)}
-                                    aria-label="Kurangi konter"
+                                    aria-label={`Kurangi ${counterLabelLower}`}
                                     className="flex h-8 w-8 items-center justify-center rounded border border-[#D4D1C8] bg-[#FAF9F6] text-[#141413] hover:border-[#141413] disabled:opacity-40 cursor-pointer"
                                 >
                                     <Minus className="h-3.5 w-3.5" />
@@ -131,7 +138,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                                     type="button"
                                     disabled={activeCounterCount >= 10 || busyKey !== null}
                                     onClick={() => handleAdjustCounters(activeCounterCount + 1)}
-                                    aria-label="Tambah konter"
+                                    aria-label={`Tambah ${counterLabelLower}`}
                                     className="flex h-8 w-8 items-center justify-center rounded border border-[#D4D1C8] bg-[#FAF9F6] text-[#141413] hover:border-[#141413] disabled:opacity-40 cursor-pointer"
                                 >
                                     <Plus className="h-3.5 w-3.5" />
@@ -206,7 +213,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
             <section className="mt-7">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#615F59]">
-                        Daftar {counters.length} {settings?.counter_label || 'Konter'} Aktif
+                        Daftar {counters.length} {counterLabel} Aktif
                     </h3>
                     <span className="tabular-code text-xs text-[#615F59]">
                         Format Nomor: {settings?.default_preview_code || 'A-001'}
@@ -217,7 +224,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                     {counters.map((counter) => {
                         const current = counter.current_ticket;
                         const token = counter.access_token || '';
-                        const path = `/konter/${token}`;
+                        const path = `/${counterSlug}/${token}`;
                         const shortToken = token
                             ? `${token.slice(0, 8)}…${token.slice(-4)}`
                             : '—';
@@ -290,7 +297,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                                             onClick={() => onNavigate(path)}
                                             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#141413] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#B83808] disabled:opacity-40 cursor-pointer"
                                         >
-                                            <span>Buka Konter</span>
+                                            <span>Buka {counterLabel}</span>
                                             <ArrowRight className="h-3.5 w-3.5" />
                                         </button>
                                         <a
@@ -322,7 +329,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                                             type="button"
                                             disabled={busyKey !== null}
                                             onClick={() => handleRegenerateToken(counter)}
-                                            title="Acak ulang UUID tautan konter ini"
+                                            title={`Acak ulang UUID tautan ${counterLabelLower} ini`}
                                             className="inline-flex items-center justify-center gap-1 rounded border border-[#D4D1C8] bg-white px-2 py-1.5 text-[11px] font-medium text-[#4C4A45] hover:border-[#9A2E1B] hover:text-[#9A2E1B] disabled:opacity-40 cursor-pointer"
                                         >
                                             <RefreshCw className="h-3 w-3" />
@@ -349,7 +356,7 @@ export default function OperatorPage({ state, onStateChange, onNavigate, onToast
                             <span className="tabular-code font-semibold text-[#141413]">
                                 {settings?.default_preview_code || 'A-001'}
                             </span>
-                            . Pengaturan judul, logo, token konter, dan akun tidak berubah.
+                            . Pengaturan judul, logo, token {counterLabelLower}, dan akun tidak berubah.
                         </p>
                         <div className="mt-5 flex flex-wrap justify-end gap-2">
                             <button
